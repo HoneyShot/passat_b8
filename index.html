@@ -1,0 +1,2810 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Volkswagen Passat B8 — İstanbul Boğazı, Manuel Vites, CarPlay & 360° Atölye</title>
+  <style>
+    :root {
+      --bg-glass: rgba(11, 15, 24, 0.82);
+      --bg-glass-strong: rgba(9, 13, 22, 0.93);
+      --border-glass: rgba(255, 255, 255, 0.13);
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.35);
+      --amber: #f59e0b;
+      --emerald: #10b981;
+      --danger: #ef4444;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #060910;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: var(--text-main);
+    }
+
+    #canvas-container { position: fixed; inset: 0; z-index: 1; }
+
+    /* Loading Overlay */
+    #loading-screen {
+      position: fixed; inset: 0; z-index: 100;
+      background: radial-gradient(circle at 50% 40%, #111e32 0%, #05080e 75%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      transition: opacity 0.5s ease, visibility 0.5s ease;
+    }
+    #loading-screen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .vw-badge-ring {
+      width: 84px; height: 84px; border-radius: 50%;
+      border: 3px solid var(--accent);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 28px; font-weight: 800; letter-spacing: 2px;
+      color: #fff; box-shadow: 0 0 35px var(--accent-glow);
+      margin-bottom: 18px;
+      animation: pulseRing 1.8s infinite ease-in-out;
+    }
+    @keyframes pulseRing {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 25px var(--accent-glow); }
+      50% { transform: scale(1.06); box-shadow: 0 0 48px rgba(56, 189, 248, 0.65); }
+    }
+    .load-title { font-size: 23px; font-weight: 700; letter-spacing: 1.4px; margin-bottom: 6px; }
+    .load-sub { font-size: 13px; color: var(--text-muted); margin-bottom: 20px; }
+    .load-bar-wrap { width: 310px; height: 6px; background: rgba(255,255,255,0.1); border-radius: 99px; overflow: hidden; }
+    .load-bar-fill { height: 100%; width: 15%; background: linear-gradient(90deg, #0284c7, #38bdf8); border-radius: 99px; transition: width 0.25s ease; }
+
+    #radar-flash {
+      position: fixed; inset: 0; z-index: 60;
+      background: #ffffff; opacity: 0; pointer-events: none;
+      transition: opacity 0.08s ease-out;
+    }
+
+    /* Top Bar */
+    #top-bar {
+      position: fixed; top: 10px; left: 12px; right: 12px; z-index: 25;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 6px; pointer-events: none; flex-wrap: nowrap;
+    }
+    .top-group {
+      display: flex; align-items: center; gap: 6px; pointer-events: auto; flex-wrap: nowrap;
+    }
+    .brand-pill {
+      background: var(--bg-glass-strong);
+      border: 1px solid var(--border-glass);
+      backdrop-filter: blur(14px);
+      padding: 6px 12px; border-radius: 11px;
+      display: flex; align-items: center; gap: 8px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+      white-space: nowrap;
+    }
+    .brand-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+    .brand-pill h1 { font-size: 12.5px; font-weight: 700; letter-spacing: 0.4px; }
+    .brand-pill span { font-size: 10px; color: var(--text-muted); font-weight: 500; display: block; }
+
+    .ui-btn {
+      background: var(--bg-glass);
+      border: 1px solid var(--border-glass);
+      backdrop-filter: blur(12px);
+      color: var(--text-main);
+      padding: 7px 10px; border-radius: 10px;
+      font-size: 11.5px; font-weight: 600; white-space: nowrap;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+      transition: all 0.16s ease;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+    }
+    .ui-btn:hover {
+      background: rgba(30, 41, 59, 0.94);
+      border-color: rgba(56, 189, 248, 0.5);
+      transform: translateY(-1px);
+    }
+    .ui-btn.active, .ui-btn.primary {
+      background: linear-gradient(135deg, rgba(2, 132, 199, 0.92), rgba(14, 165, 233, 0.88));
+      border-color: rgba(125, 211, 252, 0.65);
+      color: #fff;
+      box-shadow: 0 6px 20px rgba(14, 165, 233, 0.32);
+    }
+    .kbd {
+      font-size: 9.5px; padding: 1px 4px; border-radius: 4px;
+      background: rgba(255,255,255,0.14); color: #e2e8f0;
+      font-family: Consolas, monospace;
+    }
+
+    /* Toasts */
+    #toast-container {
+      position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
+      z-index: 45; display: flex; flex-direction: column; gap: 7px;
+      pointer-events: none; align-items: center;
+      transition: left 0.25s ease;
+    }
+    #toast-container.garage-shift { left: calc(50% - 205px); }
+    .toast {
+      background: rgba(9, 14, 24, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.48);
+      backdrop-filter: blur(14px);
+      padding: 9px 16px; border-radius: 12px;
+      font-size: 12.5px; font-weight: 600; color: #f8fafc;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      animation: toastIn 0.22s ease-out;
+      max-width: 560px; text-align: center;
+    }
+    .toast.crash-toast {
+      border-color: rgba(245, 158, 11, 0.75);
+      background: rgba(24, 15, 8, 0.94);
+      color: #fef3c7;
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Left HUD: Minimap + Controls */
+    #hud-left {
+      position: fixed; bottom: 14px; left: 14px; z-index: 15;
+      display: flex; flex-direction: column; gap: 8px;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    #hud-left.hidden { opacity: 0; transform: translateX(-20px); pointer-events: none; }
+
+    #minimap-card {
+      width: 218px; background: var(--bg-glass-strong);
+      border: 1px solid var(--border-glass);
+      border-radius: 14px; padding: 9px;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+    }
+    .minimap-header {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 10.5px; color: var(--text-muted); margin-bottom: 5px; font-weight: 600;
+    }
+    #minimap-canvas {
+      width: 198px; height: 152px; border-radius: 9px;
+      background: #0a1524; display: block;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    #zone-label { color: var(--accent); font-weight: 700; max-width: 138px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    #controls-card {
+      background: var(--bg-glass);
+      border: 1px solid var(--border-glass);
+      border-radius: 11px; padding: 8px 11px;
+      backdrop-filter: blur(10px);
+      font-size: 11px; color: var(--text-muted);
+      line-height: 1.6;
+    }
+    #controls-card b { color: #e2e8f0; }
+
+    /* Right HUD: Passat Digital Cockpit Cluster + Manual Paddles + Fuel & Temp! */
+    #hud-right {
+      position: fixed; bottom: 14px; right: 14px; z-index: 15;
+      background: var(--bg-glass-strong);
+      border: 1px solid var(--border-glass);
+      border-radius: 18px; padding: 12px 16px;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 12px 34px rgba(0,0,0,0.55);
+      display: flex; flex-direction: column; gap: 9px;
+      min-width: 278px;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    #hud-right.hidden { opacity: 0; transform: translateX(20px); pointer-events: none; }
+
+    .cluster-main-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    }
+    .cluster-indicators { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+    .ind-row { display: flex; gap: 6px; align-items: center; }
+    .ind-icon {
+      font-size: 12px; font-weight: 800; padding: 2px 6px; border-radius: 6px;
+      background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.22);
+      transition: all 0.1s;
+    }
+    .ind-icon.blink-on { background: rgba(16, 185, 129, 0.26); color: #34d399; box-shadow: 0 0 10px rgba(16,185,129,0.45); }
+    .ind-icon.beam-low { background: rgba(16, 185, 129, 0.2); color: #4ade80; }
+    .ind-icon.beam-high { background: rgba(59, 130, 246, 0.34); color: #60a5fa; box-shadow: 0 0 12px rgba(59,130,246,0.6); }
+
+    .gear-paddle-group { display: flex; align-items: center; gap: 5px; }
+    .paddle-btn {
+      width: 26px; height: 46px; border-radius: 8px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: #cbd5e1; font-size: 15px; font-weight: 800;
+      cursor: pointer; transition: all 0.12s;
+    }
+    .paddle-btn:hover { background: rgba(56, 189, 248, 0.25); color: #fff; border-color: var(--accent); }
+    .gear-box {
+      width: 56px; height: 50px; border-radius: 11px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .gear-box.manual-mode {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.55);
+    }
+    .gear-box.limiter-hit {
+      background: rgba(239, 68, 68, 0.32);
+      border-color: #ef4444;
+    }
+    .gear-box .g-lbl { font-size: 8.5px; color: var(--text-muted); letter-spacing: 0.8px; font-weight: 700; }
+    .gear-box .g-val { font-size: 19px; font-weight: 800; color: var(--accent); line-height: 1.1; }
+    .gear-box.manual-mode .g-val { color: var(--amber); }
+
+    .speed-readout { text-align: right; min-width: 108px; }
+    .speed-num {
+      font-size: 42px; font-weight: 800; line-height: 1;
+      font-variant-numeric: tabular-nums;
+      background: linear-gradient(180deg, #ffffff 30%, #94a3b8 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .speed-unit { font-size: 10.5px; color: var(--text-muted); font-weight: 600; letter-spacing: 0.6px; margin-top: 2px; }
+    .rpm-bar-bg { width: 100%; height: 5px; background: rgba(255,255,255,0.1); border-radius: 99px; margin-top: 6px; overflow: hidden; }
+    #rpm-bar-fill {
+      height: 100%; width: 18%;
+      background: linear-gradient(90deg, #38bdf8 0%, #22c55e 65%, #ef4444 100%);
+      transition: width 0.05s linear;
+    }
+
+    /* Fuel & Coolant Temp Telemetry Strip on HUD */
+    .telemetry-strip {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+      padding-top: 7px; border-top: 1px solid rgba(255,255,255,0.09);
+      font-size: 10.5px; color: var(--text-muted);
+    }
+    .tele-item { display: flex; flex-direction: column; gap: 3px; }
+    .tele-top { display: flex; justify-content: space-between; font-weight: 600; }
+    .tele-top b { color: #e2e8f0; }
+    .mini-bar-bg { width: 100%; height: 4px; background: rgba(255,255,255,0.1); border-radius: 99px; overflow: hidden; }
+    .mini-bar-fill { height: 100%; border-radius: 99px; transition: width 0.2s ease; }
+
+    /* =========================================================================
+       INTERACTIVE 9.2" APPLE CARPLAY / ANDROID AUTO / CLIMATRONIC DOCK (U Key)
+       ========================================================================= */
+    #multimedia-dock {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%) translateY(420px);
+      width: 560px; max-width: calc(100vw - 32px);
+      z-index: 28;
+      background: rgba(10, 14, 23, 0.95);
+      border: 2px solid rgba(148, 163, 184, 0.28);
+      border-radius: 20px;
+      backdrop-filter: blur(20px);
+      box-shadow: 0 22px 55px rgba(0,0,0,0.75);
+      overflow: hidden;
+      opacity: 0; pointer-events: none;
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+    }
+    #multimedia-dock.open {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1; pointer-events: auto;
+    }
+    .mm-top-tabs {
+      display: flex; align-items: center; justify-content: space-between;
+      background: rgba(255,255,255,0.05);
+      padding: 8px 12px; border-bottom: 1px solid var(--border-glass);
+      gap: 6px;
+    }
+    .mm-tab-group { display: flex; gap: 5px; flex-wrap: wrap; }
+    .mm-tab {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: var(--text-muted);
+      padding: 6px 11px; border-radius: 9px;
+      font-size: 11.5px; font-weight: 700; cursor: pointer;
+      transition: all 0.15s;
+    }
+    .mm-tab.active {
+      background: rgba(56, 189, 248, 0.24);
+      border-color: var(--accent); color: #fff;
+    }
+    .mm-content { padding: 13px 15px; display: none; flex-direction: column; gap: 11px; }
+    .mm-content.active { display: flex; }
+
+    .mm-grid-2 { display: grid; grid-template-columns: 1.15fr 1fr; gap: 11px; }
+    .mm-card {
+      background: rgba(255,255,255,0.045);
+      border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 13px; padding: 10px 12px;
+    }
+    .mm-card h4 { font-size: 11px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.7px; margin-bottom: 7px; }
+    .nav-dest-list { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; max-height: 132px; overflow-y: auto; }
+    .nav-dest-btn {
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.09);
+      color: #e2e8f0; padding: 6px 8px; border-radius: 8px; font-size: 11px; font-weight: 600;
+      cursor: pointer; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .nav-dest-btn.active { background: rgba(56, 189, 248, 0.22); border-color: var(--accent); color: #fff; }
+
+    .radio-btn-list { display: flex; flex-direction: column; gap: 5px; }
+    .radio-item-btn {
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.09);
+      color: #cbd5e1; padding: 6px 9px; border-radius: 8px; font-size: 11px; font-weight: 600;
+      cursor: pointer; display: flex; justify-content: space-between;
+    }
+    .radio-item-btn.active { background: rgba(16, 185, 129, 0.22); border-color: #34d399; color: #fff; }
+
+    .climate-zones { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
+    .temp-dial-box {
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 13px; padding: 10px; text-align: center;
+    }
+    .temp-val { font-size: 26px; font-weight: 800; margin: 4px 0; }
+    .temp-pm-row { display: flex; justify-content: center; gap: 8px; }
+    .pm-btn {
+      width: 30px; height: 26px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.08); color: #fff; font-weight: 800; cursor: pointer;
+    }
+    .climate-toggles { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+    .clim-pill {
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+      color: var(--text-muted); padding: 6px 11px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .clim-pill.on { background: rgba(56, 189, 248, 0.24); border-color: var(--accent); color: #fff; }
+
+    /* =========================================================================
+       GARAGE & 20-PART SINGLE-PART 360° INSPECTOR STUDIO DRAWER
+       ========================================================================= */
+    #garage-panel {
+      position: fixed; top: 56px; right: 14px; bottom: 14px; width: 410px;
+      z-index: 30;
+      background: var(--bg-glass-strong);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 18px;
+      backdrop-filter: blur(20px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      display: flex; flex-direction: column;
+      overflow: hidden;
+      transform: translateX(445px);
+      opacity: 0; pointer-events: none;
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    }
+    #garage-panel.open { transform: translateX(0); opacity: 1; pointer-events: auto; }
+
+    .garage-header {
+      padding: 12px 15px 10px;
+      border-bottom: 1px solid var(--border-glass);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .garage-header h2 { font-size: 15px; font-weight: 700; }
+    .garage-header p { font-size: 10.5px; color: var(--text-muted); margin-top: 2px; }
+
+    .view-mode-tabs {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 5px; padding: 9px 13px;
+      background: rgba(0, 0, 0, 0.26);
+      border-bottom: 1px solid var(--border-glass);
+    }
+    .vmode-btn {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.09);
+      color: var(--text-muted);
+      padding: 7px 4px; border-radius: 9px;
+      font-size: 11px; font-weight: 700; cursor: pointer;
+      text-align: center; transition: all 0.16s ease;
+    }
+    .vmode-btn:hover { color: #fff; background: rgba(255,255,255,0.1); }
+    .vmode-btn.active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: var(--accent); color: #fff;
+    }
+
+    .garage-body {
+      flex: 1; overflow-y: auto; padding: 11px 13px 16px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .garage-body::-webkit-scrollbar { width: 6px; }
+    .garage-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 99px; }
+
+    .part-inspector-card {
+      background: linear-gradient(145deg, rgba(22, 32, 48, 0.85), rgba(12, 18, 28, 0.9));
+      border: 1px solid rgba(56, 189, 248, 0.30);
+      border-radius: 13px; padding: 10px 11px;
+    }
+    .stepper-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .step-nav-btn {
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
+      color: #fff; width: 31px; height: 31px; border-radius: 8px;
+      cursor: pointer; font-weight: 800; font-size: 13px; transition: all 0.15s;
+    }
+    .step-nav-btn:hover { background: var(--accent); color: #06101c; }
+    .part-title-box { text-align: center; flex: 1; }
+    .part-counter { font-size: 10px; color: var(--accent); font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; }
+    #selected-part-title { font-size: 14px; font-weight: 700; margin-top: 1px; }
+
+    .part-stats-row {
+      display: flex; justify-content: space-between; gap: 6px;
+      margin-top: 8px; padding-top: 7px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      font-size: 10.5px; color: var(--text-muted);
+    }
+    .part-stats-row b { color: #e2e8f0; }
+
+    .explode-row { display: none; align-items: center; gap: 10px; margin-top: 8px; font-size: 11px; color: var(--text-muted); }
+    .explode-row.visible { display: flex; }
+    .explode-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+
+    .section-lbl {
+      font-size: 10.5px; font-weight: 700; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 0.7px;
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 5px;
+    }
+    .parts-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
+    .part-chip {
+      background: rgba(255,255,255,0.045);
+      border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 9px; padding: 6px 8px;
+      display: flex; align-items: center; gap: 7px;
+      cursor: pointer; transition: all 0.14s ease;
+      text-align: left; color: var(--text-main);
+    }
+    .part-chip:hover { background: rgba(255,255,255,0.1); }
+    .part-chip.selected {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--accent);
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+    .swatch-dot {
+      width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0;
+      border: 1.5px solid rgba(255,255,255,0.55);
+    }
+    .part-chip-name { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .swatches-row { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
+    .color-btn {
+      width: 100%; aspect-ratio: 1; border-radius: 7px;
+      border: 2px solid rgba(255,255,255,0.2);
+      cursor: pointer; transition: transform 0.14s, border-color 0.14s;
+    }
+    .color-btn:hover { transform: scale(1.08); border-color: #fff; }
+    .color-btn.active { border-color: var(--accent); transform: scale(1.08); box-shadow: 0 0 10px var(--accent-glow); }
+
+    .custom-color-bar { display: flex; align-items: center; gap: 6px; margin-top: 7px; }
+    .custom-color-bar input[type="color"] { width: 38px; height: 30px; border: none; border-radius: 7px; background: transparent; cursor: pointer; }
+    .sync-body-btn {
+      flex: 1; background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      color: #e0f2fe; padding: 6px 7px; border-radius: 8px;
+      font-size: 10.5px; font-weight: 600; cursor: pointer; transition: all 0.15s;
+    }
+    .sync-body-btn:hover { background: rgba(56, 189, 248, 0.28); }
+
+    .finish-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .finish-btn {
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+      color: var(--text-muted); padding: 6px 5px; border-radius: 8px;
+      font-size: 10.5px; font-weight: 600; cursor: pointer; transition: all 0.15s;
+    }
+    .finish-btn.active { background: rgba(16, 185, 129, 0.22); border-color: #34d399; color: #fff; }
+
+    #tint-slider-wrap {
+      display: none; align-items: center; gap: 10px;
+      background: rgba(255,255,255,0.04); padding: 7px 10px; border-radius: 9px;
+      font-size: 11px; color: var(--text-muted);
+    }
+    #tint-slider-wrap.visible { display: flex; }
+    #tint-slider-wrap input { flex: 1; accent-color: var(--accent); }
+
+    .presets-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
+    .preset-btn {
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.11);
+      color: #e2e8f0; padding: 6px 8px; border-radius: 8px;
+      font-size: 11px; font-weight: 600; cursor: pointer; text-align: left;
+    }
+    .preset-btn:hover { background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.45); }
+
+    .plate-input-row { display: flex; align-items: center; gap: 8px; }
+    .tr-badge { background: #0046ad; color: #fff; font-weight: 800; font-size: 11px; padding: 7px 9px; border-radius: 7px; }
+    #plate-input {
+      flex: 1; background: #f8fafc; color: #0f172a;
+      border: 2px solid #334155; border-radius: 7px;
+      padding: 5px 10px; font-size: 13.5px; font-weight: 800;
+      text-transform: uppercase; letter-spacing: 1.5px; text-align: center;
+    }
+
+    #isolated-banner {
+      position: fixed; bottom: 18px; left: calc(50% - 205px); transform: translateX(-50%);
+      z-index: 25;
+      background: rgba(10, 15, 25, 0.93);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      backdrop-filter: blur(14px);
+      padding: 8px 14px; border-radius: 99px;
+      display: none; align-items: center; gap: 10px; white-space: nowrap;
+      font-size: 12px; box-shadow: 0 12px 32px rgba(0,0,0,0.55);
+    }
+    #isolated-banner.visible { display: flex; }
+
+    #canvas-container canvas { cursor: grab; }
+    #canvas-container canvas.dragging { cursor: grabbing; }
+
+    body.hud-hidden #top-bar,
+    body.hud-hidden #hud-left,
+    body.hud-hidden #hud-right,
+    body.hud-hidden #multimedia-dock,
+    body.hud-hidden #isolated-banner {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      transition: opacity 0.22s ease;
+    }
+
+    #photo-mode-hint {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+      z-index: 35;
+      background: rgba(9, 13, 22, 0.72);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      backdrop-filter: blur(10px);
+      padding: 6px 14px; border-radius: 99px;
+      font-size: 11.5px; color: #e2e8f0;
+      display: none; align-items: center; gap: 8px; white-space: nowrap;
+      opacity: 0.65; transition: opacity 0.2s;
+    }
+    #photo-mode-hint:hover { opacity: 1; }
+    body.hud-hidden #photo-mode-hint { display: flex; }
+
+    @media (max-width: 980px) {
+      #controls-card { display: none; }
+      #garage-panel { width: 345px; }
+    }
+  </style>
+
+  <!-- Offline Gzipped Base64 Passat GLB Fallback (v2 with separated seats & 3D screens!) -->
+  <script src="./passat_b8_bundle.js"></script>
+  <!-- Procedural PBR Textures + WebAudio Engine + Crash/Horn/FM Radio Synth -->
+  <script src="./js/audio_and_textures.js"></script>
+  <!-- 2.6km Istanbul Bosphorus Open World + Reactive Crash AI Traffic -->
+  <script src="./js/open_world.js"></script>
+  <!-- Live 3D VW Active Info Display + Apple CarPlay / Android Auto / Climatronic -->
+  <script src="./js/cockpit_systems.js?v=5"></script>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="loading-screen">
+    <div class="vw-badge-ring">VW</div>
+    <div class="load-title">PASSAT B8 • İSTANBUL BOĞAZI</div>
+    <div class="load-sub" id="load-status">İstanbul Haritası, 20 Parçalık Atölye ve Dijital Kokpit Hazırlanıyor...</div>
+    <div class="load-bar-wrap"><div class="load-bar-fill" id="load-bar"></div></div>
+  </div>
+
+  <div id="radar-flash"></div>
+  <div id="canvas-container"></div>
+  <div id="toast-container"></div>
+  <div id="photo-mode-hint">
+    📷 Sinema / Fotoğraf Görünümü • <b>Fare + Tekerlek</b> 360° Açı &amp; Zoom • <b>P</b> PNG İndir • <b>O / Esc</b> Arayüzü Göster
+  </div>
+
+  <!-- Top Navigation Bar -->
+  <div id="top-bar">
+    <div class="top-group">
+      <div class="brand-pill">
+        <div class="brand-dot"></div>
+        <div>
+          <h1>PASSAT B8 HIGHLINE</h1>
+          <span id="sub-mode-label">İstanbul Boğazı • Avrupa & Anadolu Yakası</span>
+        </div>
+      </div>
+      <button class="ui-btn primary" id="btn-toggle-garage">
+        🎨 Boya & Koltuk Atölyesi <span class="kbd">G</span>
+      </button>
+      <button class="ui-btn" id="btn-single-part-quick">
+        🔍 Tek Parça 360°
+      </button>
+      <button class="ui-btn" id="btn-multimedia">
+        📱 CarPlay & Klima <span class="kbd">U</span>
+      </button>
+    </div>
+
+    <div class="top-group">
+      <button class="ui-btn" id="btn-trans-mode" title="Otomatik / Spor / F1 Manuel Vites">
+        ⚙️ Vites: DSG D <span class="kbd">V</span>
+      </button>
+      <button class="ui-btn" id="btn-time">☀️ Gündüz <span class="kbd">T</span></button>
+      <button class="ui-btn" id="btn-camera">🎥 Takip <span class="kbd">C</span></button>
+      <button class="ui-btn" id="btn-photo" title="Temiz 3B Ekran Fotoğrafı İndir [P] • Arayüzü Gizle/Göster [O]">📸 Fotoğraf <span class="kbd">P</span></button>
+      <button class="ui-btn" id="btn-teleport">📍 İstanbul Semtleri</button>
+      <button class="ui-btn" id="btn-audio">🔊 Ses <span class="kbd">M</span></button>
+    </div>
+  </div>
+
+  <!-- Floating Isolated Part Controls Pill -->
+  <div id="isolated-banner">
+    <button class="step-nav-btn" id="banner-prev">◀</button>
+    <div>
+      <span style="color:var(--accent);font-weight:700;" id="banner-mode-tag">360° TEK PARÇA VİTRİNİ:</span>
+      <strong id="banner-part-name" style="margin-left:6px;">Ön Deri Koltuklar</strong>
+    </div>
+    <button class="step-nav-btn" id="banner-next">▶</button>
+    <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:11.5px;color:#cbd5e1;">
+      <input type="checkbox" id="chk-autorotate" checked /> Döndür
+    </label>
+    <button class="ui-btn" id="banner-exit-iso" style="padding:5px 10px;">Sürüşe Dön</button>
+  </div>
+
+  <!-- Left HUD: Live Istanbul GPS Minimap & Controls -->
+  <div id="hud-left">
+    <div id="minimap-card">
+      <div class="minimap-header">
+        <span>İSTANBUL GPS</span>
+        <span id="zone-label">Doğuş Oto Maslak</span>
+      </div>
+      <canvas id="minimap-canvas" width="198" height="152"></canvas>
+    </div>
+    <div id="controls-card">
+      <b>W A S D / Oklar</b> Sürüş • <b>Space</b> El Freni • <b>V</b> Otomatik / Manuel Vites<br/>
+      <b>Shift / X</b> Vites (+) • <b>Ctrl / Z</b> Vites (-) • <b>Fare + Tekerlek</b> 360° Kamera &amp; Zoom<br/>
+      <b>P</b> Fotoğraf İndir • <b>O</b> HUD Gizle • <b>U</b> CarPlay • <b>C</b> Kamera • <b>G</b> Atölye
+    </div>
+  </div>
+
+  <!-- Right HUD: Passat Digital Cockpit + Manual F1 Paddles + Fuel & Coolant Temp -->
+  <div id="hud-right">
+    <div class="cluster-main-row">
+      <div class="cluster-indicators">
+        <div class="ind-row">
+          <span class="ind-icon" id="ind-left">◀</span>
+          <span class="ind-icon beam-low" id="ind-beam">☀</span>
+          <span class="ind-icon" id="ind-right">▶</span>
+        </div>
+        <div class="gear-paddle-group">
+          <button class="paddle-btn" id="btn-gear-down" title="Vites Küçült (Ctrl / Z)">−</button>
+          <div class="gear-box" id="hud-gear-box" title="Şanzıman Modu Değiştir [V]">
+            <span class="g-lbl" id="hud-trans-lbl">DSG</span>
+            <span class="g-val" id="hud-gear">D1</span>
+          </div>
+          <button class="paddle-btn" id="btn-gear-up" title="Vites Büyüt (Shift / X)">+</button>
+        </div>
+      </div>
+      <div class="speed-readout">
+        <div class="speed-num" id="hud-speed">0</div>
+        <div class="speed-unit">KM/S • <span id="hud-rpm-txt">830</span> RPM</div>
+        <div class="rpm-bar-bg"><div id="rpm-bar-fill"></div></div>
+      </div>
+    </div>
+    <div class="telemetry-strip">
+      <div class="tele-item">
+        <div class="tele-top"><span>🌡️ Hararet</span><b id="hud-temp-txt">88°C</b></div>
+        <div class="mini-bar-bg"><div class="mini-bar-fill" id="hud-temp-bar" style="width:52%;background:#38bdf8;"></div></div>
+      </div>
+      <div class="tele-item">
+        <div class="tele-top"><span>⛽ Yakıt</span><b id="hud-fuel-txt">%86</b></div>
+        <div class="mini-bar-bg"><div class="mini-bar-fill" id="hud-fuel-bar" style="width:86%;background:#22c55e;"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INTERACTIVE 9.2" MULTIMEDIA (APPLE CARPLAY / ANDROID AUTO / CLIMATRONIC) -->
+  <section id="multimedia-dock">
+    <div class="mm-top-tabs">
+      <div class="mm-tab-group">
+        <button class="mm-tab active" data-mmtab="carplay"> Apple CarPlay</button>
+        <button class="mm-tab" data-mmtab="android">🤖 Android Auto</button>
+        <button class="mm-tab" data-mmtab="climate">❄️ Climatronic Klima</button>
+        <button class="mm-tab" data-mmtab="vehicle">🚗 Araç & Şanzıman</button>
+      </div>
+      <button class="ui-btn" id="btn-close-mm" style="padding:4px 9px;">✕</button>
+    </div>
+
+    <!-- Tab 1 & 2: CarPlay / Android Auto Navigation & FM Radio -->
+    <div class="mm-content active" id="mm-pane-navmedia">
+      <div class="mm-grid-2">
+        <div class="mm-card">
+          <h4 id="mm-nav-heading"> Apple Harita • İstanbul Boğazı</h4>
+          <div class="nav-dest-list" id="mm-dest-list"></div>
+        </div>
+        <div class="mm-card">
+          <h4>🎵 Medya & Canlı FM Radyo</h4>
+          <div class="radio-btn-list" id="mm-radio-list"></div>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:7px;font-size:11px;color:var(--text-muted);">
+            <span>Ses:</span>
+            <input type="range" id="mm-vol-range" min="0" max="100" value="65" style="flex:1;accent-color:var(--accent);" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 3: VW 3-Zone Climatronic Digital A/C & Cabin Ambient Lighting -->
+    <div class="mm-content" id="mm-pane-climate">
+      <div class="climate-zones">
+        <div class="temp-dial-box">
+          <div style="font-size:10.5px;color:var(--text-muted);font-weight:700;">SÜRÜCÜ BÖLGESİ</div>
+          <div class="temp-val" id="clim-temp-l" style="color:#38bdf8;">21.5°C</div>
+          <div class="temp-pm-row">
+            <button class="pm-btn" id="clim-l-minus">−</button>
+            <button class="pm-btn" id="clim-l-plus">+</button>
+          </div>
+        </div>
+        <div style="text-align:center;">
+          <div style="font-size:10.5px;color:var(--text-muted);margin-bottom:5px;">FAN HIZI: <b id="clim-fan-lbl" style="color:#fff;">3 / 7</b></div>
+          <input type="range" id="clim-fan-range" min="0" max="7" value="3" style="width:110px;accent-color:var(--accent);" />
+          <div style="margin-top:8px;font-size:10.5px;color:var(--text-muted);">3B Kabin Ambiyans Işığı</div>
+          <div style="display:flex;gap:5px;justify-content:center;margin-top:5px;" id="ambient-swatches"></div>
+        </div>
+        <div class="temp-dial-box">
+          <div style="font-size:10.5px;color:var(--text-muted);font-weight:700;">YOLCU BÖLGESİ</div>
+          <div class="temp-val" id="clim-temp-r" style="color:#f87171;">21.5°C</div>
+          <div class="temp-pm-row">
+            <button class="pm-btn" id="clim-r-minus">−</button>
+            <button class="pm-btn" id="clim-r-plus">+</button>
+          </div>
+        </div>
+      </div>
+      <div class="climate-toggles">
+        <button class="clim-pill on" id="clim-btn-ac">A/C AÇIK</button>
+        <button class="clim-pill on" id="clim-btn-auto">AUTO</button>
+        <button class="clim-pill on" id="clim-btn-sync">SYNC</button>
+        <button class="clim-pill on" id="clim-btn-seatl">🔥 Sol Koltuk: 1/3</button>
+        <button class="clim-pill" id="clim-btn-seatr">🔥 Sağ Koltuk: 0/3</button>
+      </div>
+    </div>
+
+    <!-- Tab 4: Vehicle Status & Transmission Profile -->
+    <div class="mm-content" id="mm-pane-vehicle">
+      <div class="mm-grid-2">
+        <div class="mm-card">
+          <h4>⚙️ Şanzıman & Sürüş Modu</h4>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            <button class="radio-item-btn active" data-tmode="D"><span>DSG Otomatik (Comfort D)</span><b>D1..D7</b></button>
+            <button class="radio-item-btn" data-tmode="S"><span>DSG Spor Otomatik (Sport S)</span><b>S1..S7</b></button>
+            <button class="radio-item-btn" data-tmode="M"><span>F1 Tiptronic Manuel (Kesicili)</span><b>Shift / Ctrl</b></button>
+          </div>
+        </div>
+        <div class="mm-card">
+          <h4>📊 Canlı Motor & Yakıt Telemetrisi</h4>
+          <div style="font-size:12px;line-height:1.85;color:#cbd5e1;" id="mm-live-telemetry">
+            Motor Su Harareti: <b>90°C</b><br/>
+            Yakıt & Menzil: <b>%86 (825 km)</b><br/>
+            Anlık Tüketim: <b>5.6 L/100km</b>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- GARAGE & 20-PART SINGLE-PART 360° INSPECTOR PANEL -->
+  <aside id="garage-panel">
+    <div class="garage-header">
+      <div>
+        <h2>🎨 Passat B8 Boya & Koltuk Atölyesi</h2>
+        <p>Koltukları, kaportayı ve 20 parçayı tek tek inceleyip boyayın</p>
+      </div>
+      <button class="ui-btn" id="btn-close-garage" style="padding:6px 10px;">✕ Sür</button>
+    </div>
+
+    <div class="view-mode-tabs">
+      <button class="vmode-btn active" data-vmode="full">Tüm Araç</button>
+      <button class="vmode-btn" data-vmode="isolated">Tek Parça 360°</button>
+      <button class="vmode-btn" data-vmode="xray">X-Ray Şasi</button>
+      <button class="vmode-btn" data-vmode="exploded">Patlatılmış</button>
+    </div>
+
+    <div class="garage-body">
+      <div class="part-inspector-card">
+        <div class="stepper-row">
+          <button class="step-nav-btn" id="btn-prev-part" title="Önceki Parça">◀</button>
+          <div class="part-title-box">
+            <div class="part-counter" id="part-index-lbl">PARÇA 1 / 20 • KAPORTA</div>
+            <div id="selected-part-title">Motor Kaputu</div>
+          </div>
+          <button class="step-nav-btn" id="btn-next-part" title="Sonraki Parça">▶</button>
+        </div>
+        <div class="part-stats-row">
+          <span>Boyut: <b id="stat-dims">161 × 28 × 121 cm</b></span>
+          <span>Geometri: <b id="stat-tris">961 Üçgen</b></span>
+          <span>Boya: <b id="stat-hex">#141619</b></span>
+        </div>
+        <div class="explode-row" id="explode-slider-row">
+          <span>Ayrışma Mesafesi:</span>
+          <input type="range" id="explode-range" min="0" max="100" value="65" />
+        </div>
+      </div>
+
+      <div>
+        <div class="section-lbl">
+          <span>Parça Rengi</span>
+          <span id="active-color-name" style="color:var(--accent);">Derin Siyah</span>
+        </div>
+        <div class="swatches-row" id="swatches-container"></div>
+        <div class="custom-color-bar">
+          <input type="color" id="custom-color-input" value="#141619" title="Özel Renk Seç" />
+          <button class="sync-body-btn" id="btn-apply-all-body">✨ Tüm Kaportaya</button>
+          <button class="sync-body-btn" id="btn-apply-all-seats" style="border-color:rgba(245,158,11,0.45);background:rgba(245,158,11,0.14);">💺 Tüm Koltuklara</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-lbl"><span>Yüzey & Döşeme Tipi</span></div>
+        <div class="finish-grid" id="finish-container">
+          <button class="finish-btn active" data-finish="metalik">Metalik</button>
+          <button class="finish-btn" data-finish="sedefli">Sedefli İnci</button>
+          <button class="finish-btn" data-finish="parlak">Piyano Parlak</button>
+          <button class="finish-btn" data-finish="mat">Mat / Nappa Deri</button>
+          <button class="finish-btn" data-finish="karbon">3K Karbon</button>
+          <button class="finish-btn" data-finish="krom">Ayna Krom</button>
+        </div>
+      </div>
+
+      <div id="tint-slider-wrap">
+        <span>Cam Filmi Koyuluğu:</span>
+        <input type="range" id="tint-opacity-range" min="18" max="94" value="68" />
+        <b id="tint-pct-lbl">%68</b>
+      </div>
+
+      <div>
+        <div class="section-lbl">
+          <span>Özelleştirilebilir Parçalar (20)</span>
+          <span style="font-size:9.5px;text-transform:none;">Koltuklar & Gövde Bağımsız</span>
+        </div>
+        <div class="parts-grid" id="parts-grid-container"></div>
+      </div>
+
+      <div>
+        <div class="section-lbl"><span>Özel Plaka (Ön & Arka Canlı)</span></div>
+        <div class="plate-input-row">
+          <span class="tr-badge">TR</span>
+          <input type="text" id="plate-input" maxlength="12" value="34 PST 08" spellcheck="false" />
+        </div>
+      </div>
+
+      <div>
+        <div class="section-lbl">
+          <span>Hazır Kombinasyonlar</span>
+          <button id="btn-reset-factory" style="background:none;border:none;color:var(--accent);cursor:pointer;font-size:11px;font-weight:700;">Sıfırla</button>
+        </div>
+        <div class="presets-grid" id="presets-container"></div>
+      </div>
+    </div>
+  </aside>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import { Sky } from "three/addons/objects/Sky.js";
+
+    const clampVal = (v, a, b) => (v < a ? a : (v > b ? b : v));
+
+    // =========================================================================
+    // 1. RENDERER, SCENE, SKY & DYNAMIC HDR ENVIRONMENT
+    // =========================================================================
+    const container = document.getElementById("canvas-container");
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2("#9ec5e6", 0.00050);
+
+    const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.08, 3400);
+    camera.position.set(-496, 2.2, -10);
+
+    const orbit = new OrbitControls(camera, renderer.domElement);
+    orbit.enableDamping = true;
+    orbit.dampingFactor = 0.07;
+    orbit.maxPolarAngle = Math.PI * 0.495;
+    orbit.minDistance = 0.48;
+    orbit.maxDistance = 26;
+    orbit.enabled = false;
+
+    const sky = new Sky();
+    sky.scale.setScalar(4500);
+    scene.add(sky);
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    pmremGenerator.compileEquirectangularShader();
+    let currentEnvRT = null;
+
+    const hemiLight = new THREE.HemisphereLight("#dbeafe", "#3f4a3c", 0.74);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight("#fff6e5", 2.8);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 2;
+    sunLight.shadow.camera.far = 260;
+    const sCam = 56;
+    sunLight.shadow.camera.left = -sCam;
+    sunLight.shadow.camera.right = sCam;
+    sunLight.shadow.camera.top = sCam;
+    sunLight.shadow.camera.bottom = -sCam;
+    sunLight.shadow.bias = -0.00045;
+    scene.add(sunLight);
+    scene.add(sunLight.target);
+
+    const TIME_PRESETS = [
+      {
+        name: "☀️ Gündüz",
+        elevation: 36, azimuth: 145, turbidity: 3.2, rayleigh: 1.35,
+        exposure: 1.05, sunColor: "#fff8eb", sunInt: 2.85, hemiInt: 0.78,
+        fogColor: "#a8cbe8", fogDensity: 0.00044, nightFactor: 0.0,
+      },
+      {
+        name: "🌅 Boğaz Gün Batımı",
+        elevation: 4.5, azimuth: -102, turbidity: 7.5, rayleigh: 2.6,
+        exposure: 0.98, sunColor: "#ff9e5e", sunInt: 2.3, hemiInt: 0.55,
+        fogColor: "#d6936b", fogDensity: 0.00062, nightFactor: 0.38,
+      },
+      {
+        name: "🌙 İstanbul Gece",
+        elevation: -5.5, azimuth: -115, turbidity: 2.0, rayleigh: 0.45,
+        exposure: 0.80, sunColor: "#6488b8", sunInt: 0.28, hemiInt: 0.25,
+        fogColor: "#091220", fogDensity: 0.00078, nightFactor: 1.0,
+      },
+      {
+        name: "🌫️ Boğaz Pusu",
+        elevation: 13, azimuth: 72, turbidity: 9.0, rayleigh: 1.1,
+        exposure: 1.02, sunColor: "#ffe9c8", sunInt: 1.75, hemiInt: 0.85,
+        fogColor: "#c5d3de", fogDensity: 0.00105, nightFactor: 0.14,
+      },
+    ];
+    let timeIdx = 0;
+    const sunDirVec = new THREE.Vector3();
+
+    function showToast(msg, durationMs = 3500, extraClass = "") {
+      const wrap = document.getElementById("toast-container");
+      const el = document.createElement("div");
+      el.className = "toast" + (extraClass ? " " + extraClass : "");
+      el.textContent = msg;
+      wrap.appendChild(el);
+      if (wrap.children.length > 3) wrap.firstChild.remove();
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transition = "opacity 0.28s";
+        setTimeout(() => el.remove(), 300);
+      }, durationMs);
+    }
+
+    const setLoad = (pct, msg) => {
+      document.getElementById("load-bar").style.width = pct + "%";
+      if (msg) document.getElementById("load-status").textContent = msg;
+    };
+
+    let cameraShake = 0.0;
+    setLoad(32, "İstanbul Boğazı, 15 Temmuz Köprüsü, Ortaköy, Kuzguncuk ve Çamlıca İnşa Ediliyor...");
+    const world = new window.PassatOpenWorld(THREE, scene, (crashQuote, impSpeed) => {
+      cameraShake = Math.min(0.38, 0.08 + impSpeed * 0.014);
+      showToast(crashQuote, 4400, "crash-toast");
+    });
+
+    const cockpitSys = new window.PassatCockpitSystems(THREE);
+
+    // =========================================================================
+    // 2. 360° ISOLATED PART SHOWCASE STAGE
+    // =========================================================================
+    const showcaseStage = new THREE.Group();
+    showcaseStage.visible = false;
+    scene.add(showcaseStage);
+
+    const pedestal = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.2, 3.5, 0.14, 48),
+      new THREE.MeshStandardMaterial({ color: "#111827", roughness: 0.28, metalness: 0.65 })
+    );
+    pedestal.position.y = -0.08;
+    pedestal.receiveShadow = true;
+    showcaseStage.add(pedestal);
+
+    const pedestalRing = new THREE.Mesh(
+      new THREE.RingGeometry(3.05, 3.16, 64),
+      new THREE.MeshBasicMaterial({ color: "#38bdf8", side: THREE.DoubleSide })
+    );
+    pedestalRing.rotation.x = -Math.PI / 2;
+    pedestalRing.position.y = 0.002;
+    showcaseStage.add(pedestalRing);
+
+    const studioSpot = new THREE.SpotLight("#ffffff", 4.6, 18, Math.PI / 3, 0.5, 1);
+    studioSpot.position.set(2.5, 5.5, 3.5);
+    showcaseStage.add(studioSpot);
+    showcaseStage.add(studioSpot.target);
+
+    // =========================================================================
+    // 3. PASSAT B8 20 CUSTOMIZABLE PARTS (INCLUDING INDEPENDENT FRONT & REAR SEATS!)
+    // =========================================================================
+    const carbonMaps = window.PassatTextures.createCarbonFiberMaps(THREE);
+
+    const PART_DEFS = [
+      { id: "seats_front",   cat: "KOLTUK & KABİN",isBody: false, isSeat: true,  name: "Ön Deri Koltuklar",         nodes: ["Part_SeatsFront"],    explode: [0, 0.42, 0.15] },
+      { id: "seats_rear",    cat: "KOLTUK & KABİN",isBody: false, isSeat: true,  name: "Arka Deri Koltuklar",       nodes: ["Part_SeatsRear"],     explode: [0, 0.46, -0.25] },
+      { id: "stwheel",       cat: "KOLTUK & KABİN",isBody: false, isSeat: false, name: "Direksiyon Simidi Derisi",  nodes: ["Part_StWheelLeather"],explode: [0, 0.25, 0.30] },
+      { id: "interior_trim", cat: "KOLTUK & KABİN",isBody: false, isSeat: true,  name: "Kapı & Konsol Döşemeleri",  nodes: ["Part_InteriorTrim"],  explode: [0, 0.22, 0] },
+      { id: "hood",          cat: "KAPORTA",       isBody: true,  isSeat: false, name: "Motor Kaputu",              nodes: ["Part_Hood"],          explode: [0, 0.62, 0.82] },
+      { id: "roof",          cat: "KAPORTA",       isBody: true,  isSeat: false, name: "Tavan Paneli",              nodes: ["Part_Roof"],          explode: [0, 0.92, 0] },
+      { id: "trunk",         cat: "KAPORTA",       isBody: true,  isSeat: false, name: "Bagaj Kapağı",              nodes: ["Part_Trunk"],         explode: [0, 0.55, -0.88] },
+      { id: "bumper_front",  cat: "KAPORTA",       isBody: true,  isSeat: false, name: "Ön Tampon & Lip",           nodes: ["Part_BumperFront"],   explode: [0, 0.05, 1.15] },
+      { id: "bumper_rear",   cat: "KAPORTA",       isBody: true,  isSeat: false, name: "Arka Tampon & Difüzör",     nodes: ["Part_BumperRear"],    explode: [0, 0.05, -1.15] },
+      { id: "fenders_front", cat: "KAPORTA",       isBody: true,  isSeat: false, name: "Ön Çamurluklar (Sol/Sağ)",  nodes: ["Part_FendersFront"],  explode: [0, 0.25, 0.48] },
+      { id: "doors_front",   cat: "KAPORTA",       isBody: true,  isSeat: false, name: "Ön Kapılar (Sol/Sağ)",      nodes: ["Part_DoorsFront"],    explode: [0.85, 0.12, 0.10] },
+      { id: "doors_rear",    cat: "KAPORTA",       isBody: true,  isSeat: false, name: "Arka Kapılar (Sol/Sağ)",    nodes: ["Part_DoorsRear"],     explode: [0.85, 0.12, -0.15] },
+      { id: "body_main",     cat: "KAPORTA",       isBody: true,  isSeat: false, name: "Ana Gövde & Arka Çamurluk", nodes: ["Part_BodyMain"],      explode: [0, 0.0, 0] },
+      { id: "mirrors",       cat: "DIŞ DETAY",     isBody: true,  isSeat: false, name: "Yan Ayna Kapakları",        nodes: ["Part_Mirrors"],       explode: [0.65, 0.35, 0.25] },
+      { id: "handles_skirts",cat: "DIŞ DETAY",     isBody: true,  isSeat: false, name: "Kapı Kolları & Marşpiyel",  nodes: ["Part_HandlesSkirts"], explode: [0.55, -0.18, 0] },
+      { id: "rims",          cat: "YÜRÜYEN AKSAM", isBody: false, isSeat: false, name: "18\" Verona Alaşım Jantlar",nodes: ["Part_Rim_FL", "Part_Rim_FR", "Part_Rim_RL", "Part_Rim_RR"], explode: [0.75, 0, 0], focusNode: "Part_Rim_FL" },
+      { id: "calipers",      cat: "YÜRÜYEN AKSAM", isBody: false, isSeat: false, name: "Performans Fren Kaliperi",  nodes: ["Part_Caliper_FL", "Part_Caliper_FR", "Part_Caliper_RL", "Part_Caliper_RR"], explode: [0.48, 0, 0], focusNode: "Part_Caliper_FL" },
+      { id: "grille_badges", cat: "KROM / TRİM",   isBody: false, isSeat: false, name: "Ön Panjur & VW Logoları",   nodes: ["Part_GrilleBadges"],  explode: [0, 0.18, 1.38] },
+      { id: "chrome_trim",   cat: "KROM / TRİM",   isBody: false, isSeat: false, name: "Cam Çıtaları & Çift Egzoz", nodes: ["Part_ChromeTrim"],    explode: [0, 0.35, -0.45] },
+      { id: "windows_tint",  cat: "CAM & SUNROOF", isBody: false, isSeat: false, name: "Cam Filmi & Sunroof",       nodes: ["Part_WindowsTint"],   explode: [0, 0.68, 0], isGlass: true },
+    ];
+
+    const SWATCHES = [
+      { hex: "#111317", name: "Derin Siyah (Aşiret)" },
+      { hex: "#f1f4f8", name: "Oryx Sedef Beyaz" },
+      { hex: "#b8c0ca", name: "Refleks Gümüş" },
+      { hex: "#686f78", name: "Nardo Gri" },
+      { hex: "#8b5229", name: "Marrakech Taba Deri" },
+      { hex: "#d6c5ad", name: "St. Tropez Krem Bej" },
+      { hex: "#7f1722", name: "Bordo Nappa Deri" },
+      { hex: "#1238b8", name: "Lapiz R-Line Mavi" },
+      { hex: "#0f2342", name: "Harvard Gece Mavisi" },
+      { hex: "#c8102e", name: "Tornado Kırmızı" },
+      { hex: "#134e3a", name: "İngiliz Yarış Yeşili" },
+      { hex: "#b88a44", name: "Şampanya Bronz" },
+      { hex: "#eab308", name: "Seramik Sarı" },
+      { hex: "#333942", name: "Mangan Antrasit" },
+      { hex: "#d8dee6", name: "Parlak Ayna Krom" },
+      { hex: "#1e293b", name: "Koyu Füme" },
+    ];
+
+    const PRESETS = [
+      {
+        name: "🖤 Aşiret Paketi (Taba Deri)",
+        body: ["#101216", "metalik"],
+        overrides: {
+          seats_front: ["#8b5229", "mat"], seats_rear: ["#8b5229", "mat"],
+          stwheel: ["#1c1e24", "mat"], interior_trim: ["#6e4020", "mat"],
+          rims: ["#d8dee6", "krom"], calipers: ["#b91c1c", "parlak"],
+          grille_badges: ["#e2e8f0", "krom"], chrome_trim: ["#e2e8f0", "krom"],
+          windows_tint: ["#070a0f", "parlak", 0.72],
+        }
+      },
+      {
+        name: "🏛️ Makam Paketi (Krem Bej)",
+        body: ["#b8c0ca", "metalik"],
+        overrides: {
+          roof: ["#14171c", "parlak"],
+          seats_front: ["#d6c5ad", "mat"], seats_rear: ["#d6c5ad", "mat"],
+          stwheel: ["#22252b", "mat"], interior_trim: ["#bfb09a", "mat"],
+          rims: ["#cfd6df", "metalik"], calipers: ["#475569", "metalik"],
+          grille_badges: ["#e2e8f0", "krom"], chrome_trim: ["#e2e8f0", "krom"],
+          windows_tint: ["#111a24", "parlak", 0.52],
+        }
+      },
+      {
+        name: "💙 R-Line Lapiz Mavi",
+        body: ["#1238b8", "sedefli"],
+        overrides: {
+          roof: ["#0f1115", "parlak"], mirrors: ["#0f1115", "parlak"],
+          seats_front: ["#e2e8f0", "mat"], seats_rear: ["#1e2430", "mat"],
+          stwheel: ["#15181f", "karbon"], interior_trim: ["#1c212b", "mat"],
+          rims: ["#1e2229", "metalik"], calipers: ["#2563eb", "parlak"],
+          grille_badges: ["#16191f", "parlak"], chrome_trim: ["#16191f", "parlak"],
+          windows_tint: ["#090d14", "parlak", 0.65],
+        }
+      },
+      {
+        name: "🤍 Oryx Beyaz & Bordo Deri",
+        body: ["#f1f4f8", "sedefli"],
+        overrides: {
+          roof: ["#101216", "parlak"], mirrors: ["#101216", "karbon"],
+          seats_front: ["#7f1722", "mat"], seats_rear: ["#7f1722", "mat"],
+          stwheel: ["#1a1c22", "mat"], interior_trim: ["#5c131b", "mat"],
+          rims: ["#2b3038", "metalik"], calipers: ["#dc2626", "parlak"],
+          grille_badges: ["#e2e8f0", "krom"], chrome_trim: ["#e2e8f0", "krom"],
+          windows_tint: ["#0b1017", "parlak", 0.58],
+        }
+      },
+      {
+        name: "🏁 Nardo Track Spec",
+        body: ["#686f78", "parlak"],
+        overrides: {
+          hood: ["#1c1f24", "karbon"], roof: ["#1c1f24", "karbon"], mirrors: ["#1c1f24", "karbon"],
+          seats_front: ["#c8102e", "mat"], seats_rear: ["#1b1d22", "mat"],
+          stwheel: ["#1c1f24", "karbon"], interior_trim: ["#1c1e24", "mat"],
+          rims: ["#9a7b4f", "metalik"], calipers: ["#eab308", "parlak"],
+          grille_badges: ["#14161a", "mat"], chrome_trim: ["#14161a", "mat"],
+          windows_tint: ["#090d12", "parlak", 0.62],
+        }
+      },
+      {
+        name: "🍷 Gece Yarısı Bordo",
+        body: ["#5e0d1b", "sedefli"],
+        overrides: {
+          seats_front: ["#d6c5ad", "mat"], seats_rear: ["#d6c5ad", "mat"],
+          stwheel: ["#262220", "mat"], interior_trim: ["#b8a68e", "mat"],
+          rims: ["#d4c39a", "metalik"], calipers: ["#d97706", "parlak"],
+          grille_badges: ["#e2e8f0", "krom"], chrome_trim: ["#e2e8f0", "krom"],
+          windows_tint: ["#0d131a", "parlak", 0.55],
+        }
+      },
+    ];
+
+    const carRoot = new THREE.Group();
+    const carBodyTilt = new THREE.Group();
+    carRoot.add(carBodyTilt);
+    scene.add(carRoot);
+
+    const partMeshesMap = {};
+    const partMaterials = {};
+    const partBasePos = new Map();
+    const partMetaStats = {};
+    const allCarMeshes = [];
+    const clickableMeshes = [];
+    const ghostOrigMat = new Map();
+
+    const ghostMaterial = new THREE.MeshPhysicalMaterial({
+      color: "#67e8f9", roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.09, depthWrite: false,
+    });
+
+    let wheelMounts = {}, wheelSpins = {};
+    let stWheelPivot = null, dsgShifterPivot = null;
+    const stWheelShaftAxis = new THREE.Vector3(0, -0.42092, 0.90710).normalize();
+
+    let matFrontDRL = null, matTaillight = null, matSigLeft = null, matSigRight = null;
+    let headlightSpotL = null, headlightSpotR = null;
+    let frontPlateMesh = null, rearPlateMesh = null;
+
+    const STORAGE_KEY = "passat_b8_istanbul_v2";
+    let customState = { plate: "34 PST 08", parts: {} };
+
+    function initDefaultCustomState() {
+      const defPreset = PRESETS[0];
+      for (const pd of PART_DEFS) {
+        if (defPreset.overrides[pd.id]) {
+          const [hex, fin, op] = defPreset.overrides[pd.id];
+          customState.parts[pd.id] = { hex, finish: fin, opacity: op ?? 0.65 };
+        } else {
+          customState.parts[pd.id] = { hex: defPreset.body[0], finish: defPreset.body[1], opacity: 0.65 };
+        }
+      }
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.parts) {
+            customState.plate = parsed.plate || "34 PST 08";
+            for (const pd of PART_DEFS) {
+              if (parsed.parts[pd.id]) {
+                customState.parts[pd.id] = { ...customState.parts[pd.id], ...parsed.parts[pd.id] };
+              }
+            }
+          }
+        }
+      } catch (_) {}
+    }
+    initDefaultCustomState();
+    const saveCustomState = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(customState)); } catch (_) {} };
+
+    async function loadPassatArrayBuffer() {
+      if (window.location.protocol !== "file:") {
+        try {
+          const resp = await fetch("./passat_b8_game.glb");
+          if (resp.ok) return await resp.arrayBuffer();
+        } catch (_) {}
+      }
+      if (window.__PASSAT_GLB_GZ_B64__) {
+        const binStr = atob(window.__PASSAT_GLB_GZ_B64__);
+        const gzBytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i++) gzBytes[i] = binStr.charCodeAt(i);
+        const ds = new DecompressionStream("gzip");
+        return await new Response(new Blob([gzBytes]).stream().pipeThrough(ds)).arrayBuffer();
+      }
+      return await (await fetch("./passat_b8_game.glb")).arrayBuffer();
+    }
+
+    function applyMaterialSettings(partId) {
+      const mat = partMaterials[partId];
+      const cfg = customState.parts[partId];
+      const pDef = PART_DEFS.find(p => p.id === partId);
+      if (!mat || !cfg || !pDef) return;
+
+      mat.color.set(cfg.hex);
+      mat.map = null;
+      mat.bumpMap = null;
+      mat.iridescence = 0.0;
+
+      if (pDef.isGlass) {
+        mat.transparent = true;
+        mat.opacity = cfg.opacity ?? 0.65;
+        mat.metalness = 0.12;
+        mat.roughness = 0.04;
+        mat.clearcoat = 1.0;
+        mat.clearcoatRoughness = 0.03;
+        mat.envMapIntensity = 1.65;
+      } else {
+        mat.transparent = false;
+        mat.opacity = 1.0;
+        switch (cfg.finish) {
+          case "metalik":
+            mat.metalness = 0.68; mat.roughness = 0.20; mat.clearcoat = 1.0; mat.clearcoatRoughness = 0.06; mat.envMapIntensity = 1.45; break;
+          case "sedefli":
+            mat.metalness = 0.52; mat.roughness = 0.16; mat.clearcoat = 1.0; mat.clearcoatRoughness = 0.04; mat.iridescence = 0.55; mat.iridescenceIOR = 1.35; mat.envMapIntensity = 1.55; break;
+          case "parlak":
+            mat.metalness = 0.12; mat.roughness = 0.11; mat.clearcoat = 1.0; mat.clearcoatRoughness = 0.04; mat.envMapIntensity = 1.45; break;
+          case "mat":
+            // Rich Nappa Leather / Satin Matte sheen!
+            mat.metalness = 0.08; mat.roughness = pDef.isSeat ? 0.46 : 0.60; mat.clearcoat = pDef.isSeat ? 0.14 : 0.08; mat.clearcoatRoughness = 0.42; mat.envMapIntensity = 0.90; break;
+          case "karbon":
+            mat.map = carbonMaps.map; mat.bumpMap = carbonMaps.bumpMap; mat.bumpScale = 0.008; mat.metalness = 0.35; mat.roughness = 0.24; mat.clearcoat = 0.92; mat.clearcoatRoughness = 0.08; mat.envMapIntensity = 1.35; break;
+          case "krom":
+            mat.metalness = 0.98; mat.roughness = 0.05; mat.clearcoat = 0.6; mat.clearcoatRoughness = 0.03; mat.envMapIntensity = 1.75; break;
+        }
+      }
+      mat.needsUpdate = true;
+    }
+
+    function updateLicensePlates(text) {
+      customState.plate = text;
+      const tex = window.PassatTextures.createLicensePlateTexture(THREE, text);
+      if (frontPlateMesh) {
+        if (frontPlateMesh.material.map) frontPlateMesh.material.map.dispose();
+        frontPlateMesh.material.map = tex;
+        frontPlateMesh.material.needsUpdate = true;
+      }
+      if (rearPlateMesh) {
+        rearPlateMesh.material.map = tex;
+        rearPlateMesh.material.needsUpdate = true;
+      }
+      saveCustomState();
+    }
+
+    setLoad(65, "Passat B8 Deri Koltuklar, 3B Hayalet Ekran ve CarPlay Yükleniyor...");
+    const gltfBuf = await loadPassatArrayBuffer();
+    const loader = new GLTFLoader();
+    const gltf = await new Promise((res, rej) => loader.parse(gltfBuf, "", res, rej));
+
+    const modelRoot = gltf.scene;
+    carBodyTilt.add(modelRoot);
+
+    const nodesByName = {};
+    modelRoot.traverse((obj) => {
+      if (obj.name) nodesByName[obj.name] = obj;
+      if (obj.isMesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+        allCarMeshes.push(obj);
+        partBasePos.set(obj, obj.position.clone());
+      }
+    });
+
+    for (const tag of ["FL", "FR", "RL", "RR"]) {
+      wheelMounts[tag] = nodesByName[`Wheel_${tag}_Mount`];
+      wheelSpins[tag]  = nodesByName[`Wheel_${tag}_Spin`];
+      if (wheelMounts[tag]) partBasePos.set(wheelMounts[tag], wheelMounts[tag].position.clone());
+    }
+    stWheelPivot = nodesByName["SteeringWheel_Pivot"];
+    dsgShifterPivot = nodesByName["DSGShifter_Pivot"];
+
+    // Bind Live 3D Cockpit Canvas Textures (Active Info Display + 9.2" CarPlay) & Cabin Ambient LED!
+    cockpitSys.bindToModel(nodesByName, carBodyTilt);
+
+    // Setup all 20 Customizable Parts
+    for (const pd of PART_DEFS) {
+      const mat = new THREE.MeshPhysicalMaterial({ color: "#111317", roughness: 0.2, metalness: 0.65 });
+      partMaterials[pd.id] = mat;
+      partMeshesMap[pd.id] = [];
+
+      let triCount = 0;
+      const unionBox = new THREE.Box3();
+      const focusBox = new THREE.Box3();
+
+      modelRoot.updateMatrixWorld(true);
+      for (const nName of pd.nodes) {
+        const nd = nodesByName[nName];
+        if (!nd) continue;
+        nd.traverse((child) => {
+          if (child.isMesh) {
+            child.material = mat;
+            child.userData.partId = pd.id;
+            partMeshesMap[pd.id].push(child);
+            clickableMeshes.push(child);
+
+            const idxAttr = child.geometry.index;
+            triCount += idxAttr ? (idxAttr.count / 3) : (child.geometry.attributes.position.count / 3);
+            const gBox = new THREE.Box3().setFromObject(child);
+            unionBox.union(gBox);
+            if (pd.focusNode && nName === pd.focusNode) focusBox.union(gBox);
+          }
+        });
+      }
+
+      const sz = new THREE.Vector3();
+      unionBox.getSize(sz);
+      const targetBox = (!focusBox.isEmpty()) ? focusBox : unionBox;
+      const ctr = new THREE.Vector3();
+      targetBox.getCenter(ctr);
+      const bSphere = new THREE.Sphere();
+      targetBox.getBoundingSphere(bSphere);
+
+      partMetaStats[pd.id] = {
+        dimsCm: `${Math.round(sz.x * 100)} × ${Math.round(sz.y * 100)} × ${Math.round(sz.z * 100)} cm`,
+        tris: Math.round(triCount),
+        centerLocal: ctr.clone(),
+        radius: Math.max(0.26, bSphere.radius),
+      };
+      applyMaterialSettings(pd.id);
+    }
+
+    // Configure non-customizable detail materials
+    const configureDetail = (nodeName, matProps) => {
+      const nd = nodesByName[nodeName];
+      if (!nd) return null;
+      const m = new THREE.MeshPhysicalMaterial(matProps);
+      nd.traverse(c => { if (c.isMesh) c.material = m; });
+      return m;
+    };
+
+    configureDetail("Detail_HeadlightGlass", { color: "#eef6ff", roughness: 0.04, metalness: 0.05, transparent: true, opacity: 0.20, clearcoat: 1.0, envMapIntensity: 1.8, depthWrite: false });
+    configureDetail("Detail_TaillightLens",  { color: "#7a0812", roughness: 0.06, metalness: 0.05, transparent: true, opacity: 0.44, clearcoat: 1.0, envMapIntensity: 1.5, depthWrite: false });
+    configureDetail("Detail_HeadlightProjectors", { color: "#eef2f7", roughness: 0.07, metalness: 0.96, envMapIntensity: 1.8 });
+    configureDetail("Detail_MirrorGlass",    { color: "#f1f5f9", roughness: 0.015, metalness: 1.0, envMapIntensity: 2.0 });
+    configureDetail("Detail_BlackTrim",      { color: "#15171b", roughness: 0.56, metalness: 0.14 });
+    configureDetail("Detail_CabinBase",      { color: "#17191e", roughness: 0.72, metalness: 0.06 });
+
+    const darkRubberMat = new THREE.MeshPhysicalMaterial({ color: "#14161a", roughness: 0.78, metalness: 0.05, clearcoat: 0.06, envMapIntensity: 0.45 });
+    const rotorSteelMat = new THREE.MeshStandardMaterial({ color: "#9aa2ae", roughness: 0.28, metalness: 0.90, envMapIntensity: 1.35 });
+    const hubCapChromeMat = new THREE.MeshPhysicalMaterial({ color: "#e6ebf2", roughness: 0.08, metalness: 0.96, clearcoat: 0.6, envMapIntensity: 1.6 });
+    for (const tag of ["FL", "FR", "RL", "RR"]) {
+      if (nodesByName[`Detail_Tire_${tag}`]) nodesByName[`Detail_Tire_${tag}`].traverse(c => { if (c.isMesh) c.material = darkRubberMat; });
+      if (nodesByName[`Detail_BrakeDisc_${tag}`]) nodesByName[`Detail_BrakeDisc_${tag}`].traverse(c => { if (c.isMesh) c.material = rotorSteelMat; });
+      if (nodesByName[`Detail_WheelCap_${tag}`]) nodesByName[`Detail_WheelCap_${tag}`].traverse(c => { if (c.isMesh) c.material = hubCapChromeMat; });
+    }
+
+    matFrontDRL  = configureDetail("Detail_FrontDRL",     { color: "#ffffff", emissive: "#e0f2fe", emissiveIntensity: 1.6, roughness: 0.15 });
+    matTaillight = configureDetail("Detail_TaillightLED", { color: "#990612", emissive: "#ef1122", emissiveIntensity: 0.85, roughness: 0.18 });
+    matSigLeft   = configureDetail("Detail_SignalLeft",   { color: "#d4d8df", emissive: "#ff8800", emissiveIntensity: 0.0, roughness: 0.2 });
+    matSigRight  = configureDetail("Detail_SignalRight",  { color: "#d4d8df", emissive: "#ff8800", emissiveIntensity: 0.0, roughness: 0.2 });
+
+    const consoleIconsNode = nodesByName["Detail_ConsoleIcons"];
+    if (consoleIconsNode) {
+      consoleIconsNode.traverse((c) => {
+        if (c.isMesh && c.material && c.material.map) {
+          c.material.map.colorSpace = THREE.SRGBColorSpace;
+          c.material.emissiveMap = c.material.map;
+          c.material.emissive = new THREE.Color("#ffffff");
+          c.material.emissiveIntensity = 1.25;
+          c.material.needsUpdate = true;
+        }
+      });
+    }
+
+    // 3D Turkish License Plates
+    const plateTex = window.PassatTextures.createLicensePlateTexture(THREE, customState.plate);
+    const plateMat = new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.28, metalness: 0.12 });
+    const plateGeo = new THREE.BoxGeometry(0.52, 0.112, 0.012);
+    frontPlateMesh = new THREE.Mesh(plateGeo, plateMat);
+    frontPlateMesh.position.set(0.0, 0.436, 2.318);
+    modelRoot.add(frontPlateMesh);
+
+    rearPlateMesh = new THREE.Mesh(plateGeo, plateMat);
+    rearPlateMesh.position.set(0.004, 0.464, -2.452);
+    rearPlateMesh.rotation.y = Math.PI;
+    rearPlateMesh.rotation.x = 0.10;
+    modelRoot.add(rearPlateMesh);
+    document.getElementById("plate-input").value = customState.plate;
+
+    const createHeadlightBeam = (xSide) => {
+      const sp = new THREE.SpotLight("#eef8ff", 0.0, 130, Math.PI * 0.21, 0.48, 1.15);
+      sp.position.set(xSide * 0.66, 0.65, 2.15);
+      sp.target.position.set(xSide * 0.55, 0.15, 28.0);
+      carBodyTilt.add(sp);
+      carBodyTilt.add(sp.target);
+      return sp;
+    };
+    headlightSpotL = createHeadlightBeam(+1);
+    headlightSpotR = createHeadlightBeam(-1);
+
+    // Contact AO shadow decal
+    const aoCanvas = document.createElement("canvas");
+    aoCanvas.width = 128; aoCanvas.height = 256;
+    const aoCtx = aoCanvas.getContext("2d");
+    const aoGrad = aoCtx.createRadialGradient(64, 128, 12, 64, 128, 62);
+    aoGrad.addColorStop(0, "rgba(0,0,0,0.78)");
+    aoGrad.addColorStop(0.68, "rgba(0,0,0,0.45)");
+    aoGrad.addColorStop(1, "rgba(0,0,0,0)");
+    aoCtx.fillStyle = aoGrad; aoCtx.fillRect(0, 0, 128, 256);
+    const contactShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.35, 5.15),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(aoCanvas), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })
+    );
+    contactShadow.rotation.x = -Math.PI / 2;
+    contactShadow.position.set(0, 0.02, -0.06);
+    carRoot.add(contactShadow);
+
+    // Skidmarks pool
+    const MAX_SKIDS = 240;
+    const skidGeo = new THREE.PlaneGeometry(0.24, 0.85);
+    skidGeo.rotateX(-Math.PI / 2);
+    const skidInst = new THREE.InstancedMesh(
+      skidGeo,
+      new THREE.MeshBasicMaterial({ color: "#0b0c0e", transparent: true, opacity: 0.48, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }),
+      MAX_SKIDS
+    );
+    skidInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    const hideDummy = new THREE.Object3D();
+    hideDummy.position.set(0, -50, 0); hideDummy.updateMatrix();
+    for (let i = 0; i < MAX_SKIDS; i++) skidInst.setMatrixAt(i, hideDummy.matrix);
+    scene.add(skidInst);
+    let skidCursor = 0;
+
+    // =========================================================================
+    // 4. VEHICLE STATE, MANUAL TIPTRONIC GEARBOX & TELEMETRY
+    // =========================================================================
+    // Gear top speeds in km/h for 7-speed DSG / Manual Tiptronic:
+    const GEAR_MAX_KMH = { "-1": 54, "0": 0, "1": 46, "2": 82, "3": 120, "4": 158, "5": 192, "6": 220, "7": 244 };
+
+    const carState = {
+      x: -492.0,
+      y: 0.042,
+      z: -18.0,
+      yaw: 0.0,           // Spawn at Doğuş Oto Maslak facing South along Büyükdere Caddesi!
+      speed: 0.0,
+      lateralVel: 0.0,
+      steerAngle: 0.0,
+      wheelSpin: 0.0,
+      // Transmission: 'D' (DSG Auto), 'S' (DSG Sport), 'M' (Manual F1 Tiptronic)
+      transMode: "D",
+      manualGear: 1,      // -1 = R, 0 = N, 1..7 = M1..M7
+      gear: "D1",
+      gearNum: 1,
+      rpm: 830,
+      hittingLimiter: false,
+      // Live Fuel & Engine Coolant Temp Telemetry!
+      fuelPct: 86.0,
+      coolantTemp: 82.0,  // Warms smoothly to 90°C; climbs toward 108°C if held on redline kesici!
+      instantConsumption: 0.8,
+      pitch: 0.0,
+      roll: 0.0,
+      terrainPitch: 0.0,
+      terrainRoll: 0.0,
+      headlightMode: 1,
+      selektorTimer: 0.0,
+      blinkerMode: 0,
+      blinkerPhase: 0.0,
+      blinkerLit: false,
+      inGarage: false,
+      mmOpen: false,
+      viewMode: "full",
+      selectedPartIdx: 0, // Starts on Ön Deri Koltuklar so user immediately sees independent seat customization!
+      explodeAmount: 0.0,
+      targetExplode: 0.0,
+      nargileVisited: false,
+      refuelNotified: false,
+      cockpitYawLook: 0.0,
+      cockpitPitchLook: -0.04,
+      orbitYaw: 0.0,
+      orbitPitch: 0.0,
+      orbitZoom: 1.0,
+      orbitIdleTimer: 10.0,
+      hudHidden: false,
+    };
+
+    const keys = {};
+    let cameraMode = 0; // 0: Chase, 1: Close Action, 2: Hood, 3: Cockpit Interior
+    let smoothOrbitYaw = 0.0, smoothOrbitPitch = 0.0, smoothOrbitZoom = 1.0;
+    const CAM_NAMES = ["🎥 Takip", "🎬 Yakın", "🚘 Kaput", "💺 İç Kokpit"];
+
+    function applyTimeOfDay(idx) {
+      timeIdx = (idx + TIME_PRESETS.length) % TIME_PRESETS.length;
+      const p = TIME_PRESETS[timeIdx];
+      const u = sky.material.uniforms;
+      u["turbidity"].value = p.turbidity;
+      u["rayleigh"].value = p.rayleigh;
+      u["mieCoefficient"].value = 0.005;
+      u["mieDirectionalG"].value = 0.82;
+
+      const phi = THREE.MathUtils.degToRad(90 - p.elevation);
+      const theta = THREE.MathUtils.degToRad(p.azimuth);
+      sunDirVec.setFromSphericalCoords(1, phi, theta);
+      u["sunPosition"].value.copy(sunDirVec);
+
+      renderer.toneMappingExposure = p.exposure;
+      sunLight.color.set(p.sunColor);
+      sunLight.intensity = p.sunInt;
+      hemiLight.intensity = p.hemiInt;
+      scene.fog.color.set(p.fogColor);
+      scene.fog.density = p.fogDensity;
+
+      const envScene = new THREE.Scene();
+      const skyClone = new Sky();
+      skyClone.scale.setScalar(100);
+      skyClone.material.uniforms["turbidity"].value = p.turbidity;
+      skyClone.material.uniforms["rayleigh"].value = p.rayleigh;
+      skyClone.material.uniforms["mieCoefficient"].value = 0.005;
+      skyClone.material.uniforms["mieDirectionalG"].value = 0.82;
+      skyClone.material.uniforms["sunPosition"].value.copy(sunDirVec);
+      envScene.add(skyClone);
+
+      const bounce = new THREE.Mesh(
+        new THREE.SphereGeometry(40, 16, 8, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5),
+        new THREE.MeshBasicMaterial({ color: p.nightFactor > 0.6 ? "#111927" : "#3a424d", side: THREE.BackSide })
+      );
+      envScene.add(bounce);
+
+      if (currentEnvRT) currentEnvRT.dispose();
+      currentEnvRT = pmremGenerator.fromScene(envScene, 0.03);
+      scene.environment = currentEnvRT.texture;
+      skyClone.geometry.dispose();
+      bounce.geometry.dispose();
+
+      world.setNightFactor(p.nightFactor);
+      document.getElementById("btn-time").innerHTML = `${p.name} <span class="kbd">T</span>`;
+      if (p.nightFactor >= 0.35 && carState.headlightMode === 0) setHeadlightMode(1);
+    }
+
+    function setHeadlightMode(mode) {
+      carState.headlightMode = mode % 3;
+      const ind = document.getElementById("ind-beam");
+      ind.className = "ind-icon " + (carState.headlightMode === 2 ? "beam-high" : (carState.headlightMode === 1 ? "beam-low" : ""));
+    }
+
+    function setTransmissionMode(newMode) {
+      carState.transMode = newMode;
+      if (newMode === "M") {
+        // Sync manualGear from current active gear
+        carState.manualGear = carState.speed < -0.5 ? -1 : Math.max(1, carState.gearNum);
+        showToast("⚙️ F1 Tiptronic MANUEL VİTES aktif! [Shift / X] Vites Büyüt (+), [Ctrl / Z] Vites Küçült (−)");
+      } else if (newMode === "S") {
+        showToast("🏁 DSG SPOR OTOMATİK (S) modu aktif — Yüksek devir vites geçişleri!");
+      } else {
+        showToast("🚘 DSG KONFOR OTOMATİK (D) modu aktif.");
+      }
+      const modeNames = { D: "⚙️ Vites: DSG D", S: "🏁 Vites: DSG S", M: "🕹️ Vites: Manuel M" };
+      document.getElementById("btn-trans-mode").innerHTML = `${modeNames[newMode]} <span class="kbd">V</span>`;
+      document.getElementById("hud-trans-lbl").textContent = newMode === "M" ? "MANUEL" : (newMode === "S" ? "SPORT" : "DSG");
+      document.getElementById("hud-gear-box").classList.toggle("manual-mode", newMode === "M");
+      document.querySelectorAll("[data-tmode]").forEach(b => b.classList.toggle("active", b.dataset.tmode === newMode));
+    }
+
+    function shiftManualGear(delta) {
+      window.PassatAudio.init();
+      if (carState.transMode !== "M") {
+        // Pressing F1 paddles automatically engages Manual Tiptronic just like a real Passat B8!
+        setTransmissionMode("M");
+      }
+      const next = clampVal(carState.manualGear + delta, -1, 7);
+      // Prevent shifting directly into Reverse while moving fast forward
+      if (next === -1 && carState.speed > 3.5) {
+        showToast("⚠️ İleri hareket halinde geri vitese (R) geçilemez!");
+        return;
+      }
+      if (next !== carState.manualGear) {
+        const down = next > 0 && carState.manualGear > 0 && next < carState.manualGear;
+        carState.manualGear = next;
+        window.PassatAudio.playDsgShift(down);
+      }
+    }
+
+    function triggerSelektor() {
+      carState.selektorTimer = 0.40;
+      window.PassatAudio.init();
+      const fwdX = Math.sin(carState.yaw), fwdZ = Math.cos(carState.yaw);
+      if (world.onPassatSelektor(carState.x, carState.z, fwdX, fwdZ)) {
+        showToast("⚡ Passat Sol Şerit Selektörü! Öndeki araç sağ sinyal yakıp yol veriyor...", 2600);
+      }
+    }
+
+    applyTimeOfDay(0);
+
+    // =========================================================================
+    // 5. MULTIMEDIA (CARPLAY / ANDROID AUTO / CLIMATRONIC) UI WIRING
+    // =========================================================================
+    function toggleMultimedia(open) {
+      carState.mmOpen = (open !== undefined) ? open : !carState.mmOpen;
+      document.getElementById("multimedia-dock").classList.toggle("open", carState.mmOpen);
+      document.getElementById("btn-multimedia").classList.toggle("active", carState.mmOpen);
+    }
+
+    function initMultimediaUI() {
+      // Destination buttons
+      const dList = document.getElementById("mm-dest-list");
+      world.landmarks.forEach((lm, idx) => {
+        const b = document.createElement("button");
+        b.className = "nav-dest-btn" + (idx === cockpitSys.state.navTargetIdx ? " active" : "");
+        b.textContent = "📍 " + lm.name;
+        b.addEventListener("click", () => {
+          cockpitSys.state.navTargetIdx = idx;
+          cockpitSys.state.navActive = true;
+          dList.querySelectorAll(".nav-dest-btn").forEach((el, i) => el.classList.toggle("active", i === idx));
+          showToast(`🗺️ Navigasyon Rotası: ${lm.name}`);
+        });
+        dList.appendChild(b);
+      });
+
+      // FM Radio Stations
+      const rList = document.getElementById("mm-radio-list");
+      cockpitSys.getStations().forEach((st) => {
+        const b = document.createElement("button");
+        b.className = "radio-item-btn" + (st.id === cockpitSys.state.radioIdx ? " active" : "");
+        b.innerHTML = `<span>${st.name}</span><b>${st.freq}</b>`;
+        b.addEventListener("click", () => {
+          cockpitSys.state.radioIdx = st.id;
+          window.PassatAudio.setRadioStation(st.id);
+          rList.querySelectorAll(".radio-item-btn").forEach((el, i) => el.classList.toggle("active", i === st.id));
+        });
+        rList.appendChild(b);
+      });
+
+      document.getElementById("mm-vol-range").addEventListener("input", (e) => {
+        const v = Number(e.target.value) / 100;
+        cockpitSys.state.radioVolume = v;
+        window.PassatAudio.setRadioVolume(v);
+      });
+
+      // Ambient LED color swatches inside Climatronic
+      const ambColors = ["#38bdf8", "#2563eb", "#f59e0b", "#ef4444", "#a855f7", "#10b981"];
+      const ambWrap = document.getElementById("ambient-swatches");
+      ambColors.forEach((hex) => {
+        const ab = document.createElement("button");
+        ab.style.cssText = `width:20px;height:20px;border-radius:50%;background:${hex};border:2px solid rgba(255,255,255,0.6);cursor:pointer;`;
+        ab.addEventListener("click", () => {
+          cockpitSys.setAmbientColor(hex, 1.8);
+          showToast("💡 3B Kabin Ambiyans Aydınlatması güncellendi!");
+        });
+        ambWrap.appendChild(ab);
+      });
+
+      // Climatronic dual-zone controls
+      const refreshClimUI = () => {
+        const st = cockpitSys.state;
+        document.getElementById("clim-temp-l").textContent = `${st.tempLeft.toFixed(1)}°C`;
+        document.getElementById("clim-temp-r").textContent = `${st.tempRight.toFixed(1)}°C`;
+        document.getElementById("clim-fan-lbl").textContent = `${st.fanLevel} / 7`;
+        document.getElementById("clim-btn-ac").classList.toggle("on", st.acOn);
+        document.getElementById("clim-btn-ac").textContent = st.acOn ? "A/C AÇIK" : "A/C KAPALI";
+        document.getElementById("clim-btn-auto").classList.toggle("on", st.autoClimate);
+        document.getElementById("clim-btn-sync").classList.toggle("on", st.syncTemp);
+        document.getElementById("clim-btn-seatl").classList.toggle("on", st.seatHeatL > 0);
+        document.getElementById("clim-btn-seatl").textContent = `🔥 Sol Koltuk: ${st.seatHeatL}/3`;
+        document.getElementById("clim-btn-seatr").classList.toggle("on", st.seatHeatR > 0);
+        document.getElementById("clim-btn-seatr").textContent = `🔥 Sağ Koltuk: ${st.seatHeatR}/3`;
+      };
+
+      const adjTemp = (side, d) => {
+        const st = cockpitSys.state;
+        if (side === "L") {
+          st.tempLeft = clampVal(st.tempLeft + d, 16.0, 29.5);
+          if (st.syncTemp) st.tempRight = st.tempLeft;
+        } else {
+          st.tempRight = clampVal(st.tempRight + d, 16.0, 29.5);
+          st.syncTemp = false;
+        }
+        refreshClimUI();
+      };
+      document.getElementById("clim-l-minus").addEventListener("click", () => adjTemp("L", -0.5));
+      document.getElementById("clim-l-plus").addEventListener("click",  () => adjTemp("L", +0.5));
+      document.getElementById("clim-r-minus").addEventListener("click", () => adjTemp("R", -0.5));
+      document.getElementById("clim-r-plus").addEventListener("click",  () => adjTemp("R", +0.5));
+      document.getElementById("clim-fan-range").addEventListener("input", (e) => {
+        cockpitSys.state.fanLevel = Number(e.target.value);
+        cockpitSys.state.autoClimate = false;
+        refreshClimUI();
+      });
+      document.getElementById("clim-btn-ac").addEventListener("click", () => { cockpitSys.state.acOn = !cockpitSys.state.acOn; refreshClimUI(); });
+      document.getElementById("clim-btn-auto").addEventListener("click", () => { cockpitSys.state.autoClimate = !cockpitSys.state.autoClimate; refreshClimUI(); });
+      document.getElementById("clim-btn-sync").addEventListener("click", () => { cockpitSys.state.syncTemp = !cockpitSys.state.syncTemp; if (cockpitSys.state.syncTemp) cockpitSys.state.tempRight = cockpitSys.state.tempLeft; refreshClimUI(); });
+      document.getElementById("clim-btn-seatl").addEventListener("click", () => { cockpitSys.state.seatHeatL = (cockpitSys.state.seatHeatL + 1) % 4; refreshClimUI(); });
+      document.getElementById("clim-btn-seatr").addEventListener("click", () => { cockpitSys.state.seatHeatR = (cockpitSys.state.seatHeatR + 1) % 4; refreshClimUI(); });
+
+      // Multimedia Top Tabs
+      document.querySelectorAll(".mm-tab").forEach((tb) => {
+        tb.addEventListener("click", () => {
+          const m = tb.dataset.mmtab;
+          cockpitSys.state.osMode = m;
+          document.querySelectorAll(".mm-tab").forEach(x => x.classList.toggle("active", x === tb));
+          document.getElementById("mm-pane-navmedia").classList.toggle("active", m === "carplay" || m === "android");
+          document.getElementById("mm-pane-climate").classList.toggle("active", m === "climate");
+          document.getElementById("mm-pane-vehicle").classList.toggle("active", m === "vehicle");
+          document.getElementById("mm-nav-heading").textContent = m === "android"
+            ? "🤖 Google Haritalar • İstanbul Boğazı"
+            : " Apple Harita • İstanbul Boğazı";
+        });
+      });
+
+      document.querySelectorAll("[data-tmode]").forEach((btn) => {
+        btn.addEventListener("click", () => setTransmissionMode(btn.dataset.tmode));
+      });
+
+      document.getElementById("btn-multimedia").addEventListener("click", () => toggleMultimedia());
+      document.getElementById("btn-close-mm").addEventListener("click", () => toggleMultimedia(false));
+    }
+    initMultimediaUI();
+
+    // =========================================================================
+    // 6. GARAGE & 20-PART SINGLE-PART 360° STUDIO LOGIC
+    // =========================================================================
+    function buildGarageUI() {
+      const swWrap = document.getElementById("swatches-container");
+      swWrap.innerHTML = "";
+      SWATCHES.forEach((sw) => {
+        const b = document.createElement("button");
+        b.className = "color-btn";
+        b.style.background = sw.hex;
+        b.title = sw.name;
+        b.dataset.hex = sw.hex;
+        b.addEventListener("click", () => setPartColor(PART_DEFS[carState.selectedPartIdx].id, sw.hex));
+        swWrap.appendChild(b);
+      });
+
+      const pg = document.getElementById("parts-grid-container");
+      pg.innerHTML = "";
+      PART_DEFS.forEach((pd, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "part-chip";
+        btn.innerHTML = `
+          <span class="swatch-dot" id="dot-${pd.id}" style="background:${customState.parts[pd.id].hex}"></span>
+          <span class="part-chip-name">${pd.name}</span>
+        `;
+        btn.addEventListener("click", () => selectPartByIndex(idx, true));
+        pg.appendChild(btn);
+      });
+
+      const prWrap = document.getElementById("presets-container");
+      prWrap.innerHTML = "";
+      PRESETS.forEach((pr) => {
+        const b = document.createElement("button");
+        b.className = "preset-btn";
+        b.textContent = pr.name;
+        b.addEventListener("click", () => applyPreset(pr));
+        prWrap.appendChild(b);
+      });
+
+      document.querySelectorAll(".finish-btn").forEach((fb) => {
+        fb.addEventListener("click", () => {
+          const pd = PART_DEFS[carState.selectedPartIdx];
+          customState.parts[pd.id].finish = fb.dataset.finish;
+          applyMaterialSettings(pd.id);
+          saveCustomState();
+          refreshInspectorUI();
+        });
+      });
+
+      document.querySelectorAll(".vmode-btn").forEach((vb) => {
+        vb.addEventListener("click", () => setGarageViewMode(vb.dataset.vmode));
+      });
+    }
+
+    function refreshInspectorUI() {
+      const idx = carState.selectedPartIdx;
+      const pd = PART_DEFS[idx];
+      const cfg = customState.parts[pd.id];
+      const stats = partMetaStats[pd.id];
+
+      document.getElementById("part-index-lbl").textContent = `PARÇA ${idx + 1} / ${PART_DEFS.length} • ${pd.cat}`;
+      document.getElementById("selected-part-title").textContent = pd.name;
+      document.getElementById("banner-part-name").textContent = `${idx + 1}/${PART_DEFS.length} • ${pd.name}`;
+      document.getElementById("stat-dims").textContent = stats ? stats.dimsCm : "-";
+      document.getElementById("stat-tris").textContent = stats ? `${stats.tris.toLocaleString("tr-TR")} Üçgen` : "-";
+      document.getElementById("stat-hex").textContent = cfg.hex.toUpperCase();
+      document.getElementById("custom-color-input").value = cfg.hex;
+
+      const matchSw = SWATCHES.find(s => s.hex.toLowerCase() === cfg.hex.toLowerCase());
+      document.getElementById("active-color-name").textContent = matchSw ? matchSw.name : cfg.hex.toUpperCase();
+
+      document.querySelectorAll(".color-btn").forEach(b => b.classList.toggle("active", b.dataset.hex.toLowerCase() === cfg.hex.toLowerCase()));
+      document.querySelectorAll(".finish-btn").forEach(fb => fb.classList.toggle("active", fb.dataset.finish === cfg.finish));
+
+      document.querySelectorAll(".part-chip").forEach((ch, cIdx) => {
+        ch.classList.toggle("selected", cIdx === idx);
+        const pId = PART_DEFS[cIdx].id;
+        const dot = document.getElementById(`dot-${pId}`);
+        if (dot) dot.style.background = customState.parts[pId].hex;
+      });
+
+      const tintWrap = document.getElementById("tint-slider-wrap");
+      tintWrap.classList.toggle("visible", !!pd.isGlass);
+      if (pd.isGlass) {
+        const pct = Math.round((cfg.opacity ?? 0.65) * 100);
+        document.getElementById("tint-opacity-range").value = pct;
+        document.getElementById("tint-pct-lbl").textContent = `%${pct}`;
+      }
+    }
+
+    function setPartColor(partId, hex) {
+      customState.parts[partId].hex = hex;
+      applyMaterialSettings(partId);
+      saveCustomState();
+      refreshInspectorUI();
+    }
+
+    function applyPreset(pr) {
+      for (const pd of PART_DEFS) {
+        if (pr.overrides[pd.id]) {
+          const [hex, fin, op] = pr.overrides[pd.id];
+          customState.parts[pd.id] = { hex, finish: fin, opacity: op ?? 0.65 };
+        } else {
+          customState.parts[pd.id] = { hex: pr.body[0], finish: pr.body[1], opacity: 0.65 };
+        }
+        applyMaterialSettings(pd.id);
+      }
+      saveCustomState();
+      refreshInspectorUI();
+      if (carState.viewMode === "xray") updateVisibilityForViewMode();
+      showToast(`${pr.name} uygulandı!`);
+    }
+
+    const camGoalPos = new THREE.Vector3();
+    const camGoalTarget = new THREE.Vector3();
+    let camGlideTimer = 0.0;
+
+    function focusCameraOnSelectedPart() {
+      const pd = PART_DEFS[carState.selectedPartIdx];
+      const stats = partMetaStats[pd.id];
+      if (!stats) return;
+
+      carRoot.updateMatrixWorld(true);
+      if (carState.viewMode === "full" || carState.viewMode === "exploded") {
+        const carCenter = new THREE.Vector3(0, 0.75, 0).applyMatrix4(carRoot.matrixWorld);
+        const partWorld = stats.centerLocal.clone().applyMatrix4(carBodyTilt.matrixWorld);
+        // If inspecting seats/interior in Full Car view, angle camera higher/closer through side window & windshield!
+        const isInteriorPart = (pd.cat === "KOLTUK & KABİN");
+        camGoalTarget.copy(carCenter).lerp(partWorld, isInteriorPart ? 0.65 : (carState.viewMode === "full" ? 0.35 : 0.15));
+
+        const dist = isInteriorPart ? 3.2 : (carState.viewMode === "exploded" ? 6.4 : 4.8);
+        const localDir = stats.centerLocal.clone();
+        const sideSign = isInteriorPart ? 0.92 : (Math.abs(localDir.x) > 0.25 ? Math.sign(localDir.x) : 0.75);
+        const zSign = isInteriorPart ? 0.45 : (Math.abs(localDir.z) > 0.5 ? Math.sign(localDir.z) : 0.85);
+        const offset = new THREE.Vector3(sideSign * dist * 0.76, isInteriorPart ? 1.48 : 1.45, zSign * dist * 0.74);
+        offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), carState.yaw);
+        camGoalPos.copy(camGoalTarget).add(offset);
+      } else {
+        const partWorld = stats.centerLocal.clone().applyMatrix4(carBodyTilt.matrixWorld);
+        camGoalTarget.copy(partWorld);
+        const r = clampVal(stats.radius * 2.35, 0.85, 4.2);
+        const side = Math.abs(stats.centerLocal.x) > 0.2 ? Math.sign(stats.centerLocal.x) : 0.78;
+        const fore = stats.centerLocal.z < -0.45 ? -0.82 : 0.82;
+        const viewOff = new THREE.Vector3(side * r * 0.78, r * 0.48, fore * r * 0.78);
+        viewOff.applyAxisAngle(new THREE.Vector3(0, 1, 0), carState.yaw);
+        camGoalPos.copy(partWorld).add(viewOff);
+      }
+      camGlideTimer = 0.55;
+    }
+
+    function updateVisibilityForViewMode() {
+      const mode = carState.viewMode;
+      const activePart = PART_DEFS[carState.selectedPartIdx];
+      const activeSet = new Set(partMeshesMap[activePart.id] || []);
+
+      for (const [m, origMat] of ghostOrigMat.entries()) m.material = origMat;
+      ghostOrigMat.clear();
+
+      if (!carState.inGarage || mode === "full" || mode === "exploded") {
+        world.group.visible = true;
+        showcaseStage.visible = false;
+        contactShadow.visible = (mode !== "exploded");
+        frontPlateMesh.visible = true;
+        rearPlateMesh.visible = true;
+        for (const m of allCarMeshes) m.visible = true;
+      } else if (mode === "isolated") {
+        world.group.visible = false;
+        showcaseStage.visible = true;
+        showcaseStage.position.set(carState.x, carState.y, carState.z);
+        studioSpot.target.position.set(0, 0.8, 0);
+        contactShadow.visible = false;
+        frontPlateMesh.visible = false;
+        rearPlateMesh.visible = false;
+        for (const m of allCarMeshes) m.visible = activeSet.has(m);
+      } else if (mode === "xray") {
+        world.group.visible = false;
+        showcaseStage.visible = true;
+        showcaseStage.position.set(carState.x, carState.y, carState.z);
+        contactShadow.visible = false;
+        frontPlateMesh.visible = false;
+        rearPlateMesh.visible = false;
+        for (const m of allCarMeshes) {
+          m.visible = true;
+          if (!activeSet.has(m)) {
+            ghostOrigMat.set(m, m.material);
+            m.material = ghostMaterial;
+          }
+        }
+      }
+
+      carState.targetExplode = (carState.inGarage && mode === "exploded")
+        ? (Number(document.getElementById("explode-range").value) / 100)
+        : 0.0;
+
+      document.getElementById("explode-slider-row").classList.toggle("visible", carState.inGarage && mode === "exploded");
+      document.getElementById("isolated-banner").classList.toggle("visible", carState.inGarage && (mode === "isolated" || mode === "xray"));
+      document.getElementById("banner-mode-tag").textContent = mode === "xray" ? "X-RAY HAYALET ŞASİ:" : "360° TEK PARÇA VİTRİNİ:";
+      document.querySelectorAll(".vmode-btn").forEach(b => b.classList.toggle("active", b.dataset.vmode === mode));
+    }
+
+    function setGarageViewMode(mode) {
+      carState.viewMode = mode;
+      updateVisibilityForViewMode();
+      focusCameraOnSelectedPart();
+    }
+
+    function selectPartByIndex(idx, focusCam = true) {
+      carState.selectedPartIdx = (idx + PART_DEFS.length) % PART_DEFS.length;
+      refreshInspectorUI();
+      if (carState.viewMode === "isolated" || carState.viewMode === "xray") updateVisibilityForViewMode();
+      if (focusCam && carState.inGarage) focusCameraOnSelectedPart();
+
+      const pd = PART_DEFS[carState.selectedPartIdx];
+      const mat = partMaterials[pd.id];
+      if (mat && (carState.viewMode === "full" || carState.viewMode === "exploded")) {
+        mat.emissive.set("#38bdf8");
+        mat.emissiveIntensity = 0.35;
+        setTimeout(() => { mat.emissive.set("#000000"); mat.emissiveIntensity = 0.0; }, 300);
+      }
+    }
+
+    function syncCameraViewportOffset() {
+      const w = window.innerWidth, h = window.innerHeight;
+      if (carState.inGarage && w > 820) {
+        camera.setViewOffset(w, h, 205, 0, w, h);
+      } else {
+        camera.clearViewOffset();
+      }
+      camera.updateProjectionMatrix();
+    }
+
+    function setGarageOpen(open, initialViewMode = null) {
+      carState.inGarage = open;
+      if (open && carState.mmOpen) toggleMultimedia(false);
+      document.getElementById("garage-panel").classList.toggle("open", open);
+      document.getElementById("hud-left").classList.toggle("hidden", open);
+      document.getElementById("hud-right").classList.toggle("hidden", open);
+      document.getElementById("btn-toggle-garage").classList.toggle("active", open);
+      document.getElementById("toast-container").classList.toggle("garage-shift", open);
+      document.getElementById("sub-mode-label").textContent = open
+        ? "360° Boya, Deri Koltuk & Parça Atölyesi"
+        : "İstanbul Boğazı • Avrupa & Anadolu Yakası";
+
+      syncCameraViewportOffset();
+      orbit.enabled = open;
+      if (open) {
+        carState.speed = 0;
+        carState.lateralVel = 0;
+        if (initialViewMode) carState.viewMode = initialViewMode;
+        updateVisibilityForViewMode();
+        refreshInspectorUI();
+        focusCameraOnSelectedPart();
+      } else {
+        carState.viewMode = "full";
+        updateVisibilityForViewMode();
+      }
+    }
+
+    buildGarageUI();
+    refreshInspectorUI();
+
+    // =========================================================================
+    // 7. INPUTS, COCKPIT FREE-LOOK & RAYCASTING (PARTS + 3D CARPLAY TOUCH!)
+    // =========================================================================
+    document.getElementById("btn-toggle-garage").addEventListener("click", () => setGarageOpen(!carState.inGarage));
+    document.getElementById("btn-close-garage").addEventListener("click", () => setGarageOpen(false));
+    document.getElementById("btn-single-part-quick").addEventListener("click", () => setGarageOpen(true, "isolated"));
+    document.getElementById("banner-exit-iso").addEventListener("click", () => setGarageOpen(false));
+
+    document.getElementById("btn-prev-part").addEventListener("click", () => selectPartByIndex(carState.selectedPartIdx - 1, true));
+    document.getElementById("btn-next-part").addEventListener("click", () => selectPartByIndex(carState.selectedPartIdx + 1, true));
+    document.getElementById("banner-prev").addEventListener("click", () => selectPartByIndex(carState.selectedPartIdx - 1, true));
+    document.getElementById("banner-next").addEventListener("click", () => selectPartByIndex(carState.selectedPartIdx + 1, true));
+
+    document.getElementById("custom-color-input").addEventListener("input", (e) => setPartColor(PART_DEFS[carState.selectedPartIdx].id, e.target.value));
+
+    document.getElementById("btn-apply-all-body").addEventListener("click", () => {
+      const curCfg = customState.parts[PART_DEFS[carState.selectedPartIdx].id];
+      for (const pd of PART_DEFS) {
+        if (pd.isBody) {
+          customState.parts[pd.id].hex = curCfg.hex;
+          customState.parts[pd.id].finish = curCfg.finish;
+          applyMaterialSettings(pd.id);
+        }
+      }
+      saveCustomState(); refreshInspectorUI();
+      showToast("✨ Seçili renk tüm kaporta panellerine uygulandı!");
+    });
+
+    document.getElementById("btn-apply-all-seats").addEventListener("click", () => {
+      const curCfg = customState.parts[PART_DEFS[carState.selectedPartIdx].id];
+      for (const pd of PART_DEFS) {
+        if (pd.isSeat) {
+          customState.parts[pd.id].hex = curCfg.hex;
+          customState.parts[pd.id].finish = "mat";
+          applyMaterialSettings(pd.id);
+        }
+      }
+      saveCustomState(); refreshInspectorUI();
+      showToast("💺 Seçili deri rengi ön koltuklar, arka koltuklar ve kapı döşemelerine uygulandı!");
+    });
+
+    document.getElementById("tint-opacity-range").addEventListener("input", (e) => {
+      customState.parts["windows_tint"].opacity = Number(e.target.value) / 100;
+      document.getElementById("tint-pct-lbl").textContent = `%${e.target.value}`;
+      applyMaterialSettings("windows_tint");
+      saveCustomState();
+    });
+
+    document.getElementById("explode-range").addEventListener("input", (e) => {
+      if (carState.inGarage && carState.viewMode === "exploded") carState.targetExplode = Number(e.target.value) / 100;
+    });
+
+    document.getElementById("plate-input").addEventListener("input", (e) => updateLicensePlates(e.target.value));
+    document.getElementById("btn-reset-factory").addEventListener("click", () => {
+      applyPreset(PRESETS[0]);
+      document.getElementById("plate-input").value = "34 PST 08";
+      updateLicensePlates("34 PST 08");
+    });
+
+    document.getElementById("btn-trans-mode").addEventListener("click", () => {
+      const order = ["D", "S", "M"];
+      setTransmissionMode(order[(order.indexOf(carState.transMode) + 1) % 3]);
+    });
+    document.getElementById("hud-gear-box").addEventListener("click", () => {
+      const order = ["D", "S", "M"];
+      setTransmissionMode(order[(order.indexOf(carState.transMode) + 1) % 3]);
+    });
+    document.getElementById("btn-gear-up").addEventListener("click", () => shiftManualGear(+1));
+    document.getElementById("btn-gear-down").addEventListener("click", () => shiftManualGear(-1));
+
+    document.getElementById("btn-time").addEventListener("click", () => applyTimeOfDay(timeIdx + 1));
+
+    function toggleHudHidden(force) {
+      carState.hudHidden = (force !== undefined) ? force : !carState.hudHidden;
+      document.body.classList.toggle("hud-hidden", carState.hudHidden);
+    }
+
+    function captureCarScreenshot() {
+      renderer.render(scene, camera);
+      const dataUrl = renderer.domElement.toDataURL("image/png");
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+      const fname = `passat-b8-istanbul-${stamp}.png`;
+
+      const link = document.createElement("a");
+      link.download = fname;
+      link.href = dataUrl;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      window.PassatAudio.init();
+      window.PassatAudio.playRadarShutter();
+      const fl = document.getElementById("radar-flash");
+      if (fl) {
+        fl.style.opacity = "0.75";
+        setTimeout(() => { fl.style.opacity = "0"; }, 110);
+      }
+      showToast(`📸 Ekran fotoğrafı indirildi! (${fname})`, 3200);
+    }
+
+    document.getElementById("btn-photo").addEventListener("click", captureCarScreenshot);
+
+    document.getElementById("btn-camera").addEventListener("click", () => {
+      if (carState.inGarage) setGarageOpen(false);
+      cameraMode = (cameraMode + 1) % CAM_NAMES.length;
+      carState.cockpitYawLook = 0; carState.cockpitPitchLook = -0.04;
+      carState.orbitYaw = 0; carState.orbitPitch = 0; carState.orbitZoom = 1.0;
+      smoothOrbitYaw = 0; smoothOrbitPitch = 0; smoothOrbitZoom = 1.0;
+      document.getElementById("btn-camera").innerHTML = `${CAM_NAMES[cameraMode]} <span class="kbd">C</span>`;
+      if (cameraMode === 0 || cameraMode === 1) {
+        showToast("🎥 360° Serbest Kamera: Fareyle arabanın etrafında dönün, tekerlekle yakınlaşın, [P] ile fotoğraf çekin!");
+      } else if (cameraMode === 3) {
+        showToast("💺 İç Kokpit: Fareyle basılı tutup kabin içine, koltuklara ve CarPlay ekranına bakabilirsiniz!");
+      }
+    });
+
+    let tpIdx = 0;
+    document.getElementById("btn-teleport").addEventListener("click", () => {
+      tpIdx = (tpIdx + 1) % world.landmarks.length;
+      const lm = world.landmarks[tpIdx];
+      const sp = lm.spawn;
+      if (carState.inGarage) setGarageOpen(false);
+      carState.x = sp.x;
+      carState.z = sp.z;
+      carState.y = world.getGroundHeight(sp.x, sp.z);
+      carState.yaw = sp.yaw;
+      carState.speed = 0;
+      carState.lateralVel = 0;
+      carState.terrainPitch = 0;
+      carState.terrainRoll = 0;
+      showToast(`📍 İstanbul Konumu: ${lm.name}`);
+    });
+
+    let audioMuted = false;
+    document.getElementById("btn-audio").addEventListener("click", () => {
+      window.PassatAudio.init();
+      audioMuted = !audioMuted;
+      window.PassatAudio.setMuted(audioMuted);
+      document.getElementById("btn-audio").innerHTML = `${audioMuted ? "🔇 Sessiz" : "🔊 Ses"} <span class="kbd">M</span>`;
+    });
+
+    // Mouse Drag 360° Orbit & Zoom in Free-Roam + Cockpit Look + 3D Raycast Clicking
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let isDraggingLook = false, downX = 0, downY = 0, lastLookX = 0, lastLookY = 0;
+
+    renderer.domElement.addEventListener("contextmenu", (e) => e.preventDefault());
+    renderer.domElement.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 && e.button !== 2) return;
+      downX = lastLookX = e.clientX;
+      downY = lastLookY = e.clientY;
+      if (!carState.inGarage) {
+        isDraggingLook = true;
+        renderer.domElement.classList.add("dragging");
+      }
+      window.PassatAudio.init();
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (isDraggingLook && !carState.inGarage) {
+        const dx = e.clientX - lastLookX;
+        const dy = e.clientY - lastLookY;
+        lastLookX = e.clientX; lastLookY = e.clientY;
+        if (cameraMode === 0 || cameraMode === 1) {
+          carState.orbitYaw -= dx * 0.0068;
+          carState.orbitPitch = clampVal(carState.orbitPitch + dy * 0.0055, -0.26, 1.15);
+          carState.orbitIdleTimer = 0;
+        } else {
+          carState.cockpitYawLook = clampVal(carState.cockpitYawLook - dx * 0.0045, -2.4, 2.4);
+          carState.cockpitPitchLook = clampVal(carState.cockpitPitchLook - dy * 0.0038, -0.65, 0.45);
+        }
+      }
+    });
+    renderer.domElement.addEventListener("wheel", (e) => {
+      if (!carState.inGarage && (cameraMode === 0 || cameraMode === 1)) {
+        e.preventDefault();
+        carState.orbitZoom = clampVal(carState.orbitZoom + Math.sign(e.deltaY) * 0.10, 0.54, 2.35);
+        carState.orbitIdleTimer = 0;
+      }
+    }, { passive: false });
+    renderer.domElement.addEventListener("dblclick", () => {
+      if (!carState.inGarage) {
+        carState.orbitYaw = 0;
+        carState.orbitPitch = 0;
+        carState.orbitZoom = 1.0;
+        carState.cockpitYawLook = 0;
+        carState.cockpitPitchLook = -0.04;
+        showToast("🎥 Kamera açısı merkeze sıfırlandı", 1800);
+      }
+    });
+    window.addEventListener("pointerup", (e) => {
+      isDraggingLook = false;
+      renderer.domElement.classList.remove("dragging");
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) > 5) return;
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+
+      if (carState.inGarage) {
+        const hits = raycaster.intersectObjects(clickableMeshes, false);
+        for (const h of hits) {
+          if (!h.object.visible) continue;
+          const pIdx = PART_DEFS.findIndex(p => p.id === h.object.userData.partId);
+          if (pIdx >= 0) { selectPartByIndex(pIdx, true); break; }
+        }
+      } else if (cameraMode === 3 && nodesByName["Screen_CarPlay"]) {
+        const hits = raycaster.intersectObject(nodesByName["Screen_CarPlay"], true);
+        if (hits.length > 0) toggleMultimedia(true);
+      }
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (document.activeElement === document.getElementById("plate-input")) return;
+      const code = e.code;
+      const wasDown = !!keys[code];
+      keys[code] = true;
+      window.PassatAudio.init();
+
+      if (code === "KeyG") setGarageOpen(!carState.inGarage);
+      else if (code === "KeyU") { if (!carState.inGarage) toggleMultimedia(); }
+      else if (code === "KeyV") document.getElementById("btn-trans-mode").click();
+      else if (!wasDown && (code === "ShiftLeft" || code === "ShiftRight" || code === "KeyX")) {
+        if (!carState.inGarage) shiftManualGear(+1);
+      }
+      else if (!wasDown && (code === "ControlLeft" || code === "ControlRight" || code === "KeyZ")) {
+        if (!carState.inGarage) shiftManualGear(-1);
+      }
+      else if (code === "KeyT") applyTimeOfDay(timeIdx + 1);
+      else if (code === "KeyC" && !carState.inGarage) document.getElementById("btn-camera").click();
+      else if (!wasDown && code === "KeyP") captureCarScreenshot();
+      else if (!wasDown && code === "KeyO" && !carState.inGarage) toggleHudHidden();
+      else if (code === "Escape" && carState.hudHidden) toggleHudHidden(false);
+      else if (code === "KeyL") setHeadlightMode(carState.headlightMode + 1);
+      else if (code === "KeyF") triggerSelektor();
+      else if (code === "KeyQ") carState.blinkerMode = (carState.blinkerMode === -1) ? 0 : -1;
+      else if (code === "KeyE") carState.blinkerMode = (carState.blinkerMode === 1) ? 0 : 1;
+      else if (code === "KeyH") carState.blinkerMode = (carState.blinkerMode === 2) ? 0 : 2;
+      else if (code === "KeyK" || code === "KeyB") window.PassatAudio.setHorn(true);
+      else if (code === "KeyM") document.getElementById("btn-audio").click();
+      else if (code === "KeyR" && !carState.inGarage) {
+        carState.speed = 0; carState.lateralVel = 0;
+        if (world.getSurfaceInfo(carState.x, carState.z).type === "water") {
+          carState.x = -175; carState.z = 185;
+        }
+        carState.y = world.getGroundHeight(carState.x, carState.z);
+        showToast("🔄 Araç yola hizalandı");
+      }
+      else if (carState.inGarage && (code === "BracketRight" || code === "ArrowRight")) selectPartByIndex(carState.selectedPartIdx + 1, true);
+      else if (carState.inGarage && (code === "BracketLeft" || code === "ArrowLeft")) selectPartByIndex(carState.selectedPartIdx - 1, true);
+    });
+
+    window.addEventListener("keyup", (e) => {
+      keys[e.code] = false;
+      if (e.code === "KeyK" || e.code === "KeyB") window.PassatAudio.setHorn(false);
+    });
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      syncCameraViewportOffset();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function updateExplodedOffsets(dt) {
+      carState.explodeAmount = THREE.MathUtils.lerp(carState.explodeAmount, carState.targetExplode, Math.min(1, dt * 7.5));
+      const amt = carState.explodeAmount;
+      for (const pd of PART_DEFS) {
+        if (pd.id === "rims" || pd.id === "calipers") continue;
+        const [ex, ey, ez] = pd.explode;
+        for (const m of (partMeshesMap[pd.id] || [])) {
+          const base = partBasePos.get(m);
+          if (base) m.position.set(base.x + ex * amt, base.y + ey * amt, base.z + ez * amt);
+        }
+      }
+      for (const tag of ["FL", "FR", "RL", "RR"]) {
+        const wm = wheelMounts[tag];
+        if (!wm) continue;
+        const base = partBasePos.get(wm);
+        const sgn = (tag === "FL" || tag === "RL") ? 1 : -1;
+        wm.position.set(base.x + sgn * 0.68 * amt, base.y, base.z);
+      }
+    }
+
+    // =========================================================================
+    // 8. LIVE ISTANBUL GPS MINIMAP
+    // =========================================================================
+    const mmCanvas = document.getElementById("minimap-canvas");
+    const mmCtx = mmCanvas.getContext("2d");
+
+    function drawMinimap() {
+      const w = mmCanvas.width, h = mmCanvas.height;
+      mmCtx.fillStyle = "#091320";
+      mmCtx.fillRect(0, 0, w, h);
+
+      const scale = 0.135;
+      mmCtx.save();
+      mmCtx.translate(w / 2, h / 2);
+      mmCtx.rotate(carState.yaw - Math.PI);
+
+      const toMap = (wx, wz) => [(wx - carState.x) * scale, (wz - carState.z) * scale];
+
+      // Central Bosphorus Strait Water Channel X in [-132, +132]
+      mmCtx.fillStyle = "rgba(14, 165, 233, 0.34)";
+      const [bx, bz] = toMap(-132, -1300);
+      mmCtx.fillRect(bx, bz, 264 * scale, 2600 * scale);
+
+      for (const rd of world.allRoads) {
+        mmCtx.beginPath();
+        for (let i = 0; i < rd.pts.length; i++) {
+          const [px, pz] = toMap(rd.pts[i][0], rd.pts[i][1]);
+          if (i === 0) mmCtx.moveTo(px, pz); else mmCtx.lineTo(px, pz);
+        }
+        mmCtx.strokeStyle = rd.lanes === 4 ? "#64748b" : "#475569";
+        mmCtx.lineWidth = rd.lanes === 4 ? 4.2 : 2.5;
+        mmCtx.stroke();
+      }
+
+      // Active CarPlay Navigation Route Line!
+      const navDest = world.landmarks[cockpitSys.state.navTargetIdx];
+      if (cockpitSys.state.navActive && navDest) {
+        const [dx, dz] = toMap(navDest.x, navDest.z);
+        mmCtx.beginPath();
+        mmCtx.moveTo(0, 0);
+        mmCtx.lineTo(dx, dz);
+        mmCtx.strokeStyle = "#38bdf8";
+        mmCtx.lineWidth = 2.2;
+        mmCtx.setLineDash([5, 4]);
+        mmCtx.stroke();
+        mmCtx.setLineDash([]);
+      }
+
+      // AI Traffic (crashed cars blink orange on GPS!)
+      for (const tc of world.trafficCars) {
+        const [tx, tz] = toMap(tc.mesh.position.x, tc.mesh.position.z);
+        mmCtx.fillStyle = tc.crashedTimer > 0 ? "#f59e0b" : "#94a3b8";
+        mmCtx.fillRect(tx - 1.5, tz - 1.5, 3, 3);
+      }
+
+      // Ferries
+      mmCtx.fillStyle = "#e2e8f0";
+      for (const f of world.ferries) {
+        const [fx, fz] = toMap(f.mesh.position.x, f.mesh.position.z);
+        mmCtx.fillRect(fx - 2, fz - 4, 4, 8);
+      }
+
+      let nearestName = "İstanbul Boğazı";
+      let nearestD = 1e9;
+      for (const lm of world.landmarks) {
+        const d = Math.hypot(lm.x - carState.x, lm.z - carState.z);
+        if (d < nearestD) { nearestD = d; nearestName = lm.name; }
+        const [lx, lz] = toMap(lm.x, lm.z);
+        mmCtx.fillStyle = lm.color;
+        mmCtx.beginPath(); mmCtx.arc(lx, lz, 3.8, 0, Math.PI * 2); mmCtx.fill();
+      }
+      mmCtx.restore();
+
+      mmCtx.fillStyle = "#38bdf8";
+      mmCtx.beginPath();
+      mmCtx.moveTo(w / 2, h / 2 - 6);
+      mmCtx.lineTo(w / 2 - 4.5, h / 2 + 5);
+      mmCtx.lineTo(w / 2 + 4.5, h / 2 + 5);
+      mmCtx.closePath();
+      mmCtx.fill();
+
+      document.getElementById("zone-label").textContent = nearestD < 210 ? nearestName : "İstanbul Çevreyolu";
+    }
+
+    // =========================================================================
+    // 9. MAIN 60 FPS SIMULATION & RENDER LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const camCurrentPos = new THREE.Vector3(-492, 2.5, -24);
+    const camCurrentLook = new THREE.Vector3(-492, 0.9, -15);
+    const skidDummy = new THREE.Object3D();
+
+    setLoad(100, "İstanbul Boğazı Hazır! İyi Sürüşler.");
+    setTimeout(() => {
+      document.getElementById("loading-screen").classList.add("hidden");
+      showToast("🚘 İstanbul Boğazı Hazır! [G] Ön/Arka Koltuk Boyama • [V] F1 Manuel Vites • [C] 3B Hayalet Ekran & CarPlay Kokpit!");
+    }, 320);
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, clock.getDelta());
+      const elapsed = clock.elapsedTime;
+
+      let throttleInput = 0, brakeInput = 0, steerInput = 0;
+      const handbrake = !!keys["Space"];
+
+      if (!carState.inGarage) {
+        if (keys["KeyW"] || keys["ArrowUp"]) throttleInput = 1;
+        if (keys["KeyS"] || keys["ArrowDown"]) brakeInput = 1;
+        if (keys["KeyA"] || keys["ArrowLeft"]) steerInput += 1;
+        if (keys["KeyD"] || keys["ArrowRight"]) steerInput -= 1;
+
+        const outOfFuel = carState.fuelPct <= 0.1;
+        if (outOfFuel) throttleInput = 0;
+
+        let longAccel = 0;
+        carState.hittingLimiter = false;
+        const absKmh = Math.abs(carState.speed) * 3.6;
+
+        if (carState.transMode === "M") {
+          // ===================================================================
+          // REAL F1 TIPTRONIC MANUAL GEARBOX PHYSICS (R, N, M1..M7 + KESİCİ!)
+          // ===================================================================
+          const mg = carState.manualGear;
+          carState.gearNum = mg;
+          carState.gear = mg === -1 ? "R" : (mg === 0 ? "N" : "M" + mg);
+
+          if (mg === 0) {
+            // Neutral (Boş Vites): Free revving + Kesici at 6,200 RPM!
+            const targetFreeRpm = throttleInput > 0 ? 6220 : 830;
+            carState.rpm = THREE.MathUtils.lerp(carState.rpm, targetFreeRpm, Math.min(1, dt * (throttleInput ? 9.5 : 5.5)));
+            if (carState.rpm > 6050 && throttleInput > 0) {
+              carState.hittingLimiter = true;
+              carState.rpm = 6080 + Math.sin(elapsed * 58) * 140;
+            }
+            if (brakeInput > 0 && Math.abs(carState.speed) > 0.2) {
+              longAccel = -Math.sign(carState.speed) * 24.0;
+            }
+          } else if (mg === -1) {
+            // Manual Reverse Gear: W = Gas in reverse, S = Brake!
+            const maxRevKmh = GEAR_MAX_KMH["-1"];
+            const gearRpm = 880 + (absKmh / maxRevKmh) * 5350;
+            carState.rpm = clampVal(gearRpm + throttleInput * 260, 830, 6250);
+            if (throttleInput > 0) {
+              if (absKmh >= maxRevKmh) {
+                carState.hittingLimiter = true;
+                carState.rpm = 6120 + Math.sin(elapsed * 58) * 130;
+                longAccel = 0;
+              } else {
+                longAccel = -11.5;
+              }
+            }
+            if (brakeInput > 0) {
+              longAccel = carState.speed < -0.2 ? 25.0 : 0;
+            }
+          } else {
+            // Forward Manual Gears M1 .. M7!
+            const gMax = GEAR_MAX_KMH[String(mg)];
+            const prevMax = mg === 1 ? 0 : GEAR_MAX_KMH[String(mg - 1)];
+            const gearRatioRpm = 850 + (absKmh / gMax) * 5350;
+            carState.rpm = clampVal(gearRatioRpm + throttleInput * 190, 830, 6350);
+
+            if (throttleInput > 0) {
+              if (carState.speed < -0.4) {
+                longAccel = 25.0;
+              } else if (carState.rpm >= 6120 || absKmh >= gMax) {
+                // HIT 6,200 RPM FUEL-CUT REV-LIMITER ("KESİCİ")!
+                carState.hittingLimiter = true;
+                carState.rpm = 6120 + Math.sin(elapsed * 60) * 145;
+                longAccel = -1.5;
+              } else {
+                // Low-RPM bogging if in too high a gear at low speed, strong pull in powerband!
+                const bogFactor = mg > 1 ? clampVal((absKmh - prevMax * 0.42) / (gMax * 0.35), 0.24, 1.0) : 1.0;
+                const gearTorque = THREE.MathUtils.lerp(15.2, 6.8, (mg - 1) / 6);
+                longAccel = gearTorque * bogFactor;
+              }
+            } else {
+              // Real Engine Braking proportional to RPM in low manual gears!
+              if (carState.speed > 0.5) {
+                longAccel = -(carState.rpm / 6000) * (4.8 - mg * 0.45);
+              }
+            }
+
+            if (brakeInput > 0) {
+              longAccel = carState.speed > 0.3 ? -26.0 : 0;
+            }
+          }
+        } else {
+          // ===================================================================
+          // DSG AUTOMATIC (D Comfort / S Sport)
+          // ===================================================================
+          const isSport = carState.transMode === "S";
+          const maxSpeed = 65.5;
+          if (throttleInput > 0) {
+            if (carState.speed < -0.5) longAccel = 26.0;
+            else {
+              const speedRatio = Math.abs(carState.speed) / maxSpeed;
+              longAccel = (isSport ? 14.2 : 12.8) * (1.0 - speedRatio * 0.56);
+            }
+          } else if (brakeInput > 0) {
+            longAccel = carState.speed > 0.6 ? -25.5 : -8.5;
+          }
+
+          const shiftPts = isSport
+            ? [0, 38, 70, 106, 144, 180, 212, 265]
+            : [0, 26, 52, 82, 116, 152, 190, 265];
+
+          if (carState.speed < -0.4) {
+            carState.gear = "R"; carState.gearNum = -1;
+            carState.rpm = 900 + Math.min(4400, absKmh * 92);
+          } else if (absKmh < 1.2 && !throttleInput) {
+            carState.gear = carState.transMode + "1"; carState.gearNum = 1;
+            carState.rpm = isSport ? 980 : 830;
+          } else {
+            let g = 1;
+            for (let i = 1; i <= 7; i++) if (absKmh >= shiftPts[i - 1]) g = i;
+            carState.gearNum = g;
+            carState.gear = carState.transMode + g;
+            const gLow = shiftPts[g - 1] * 0.70, gHigh = shiftPts[g];
+            const gFrac = clampVal((absKmh - gLow) / (gHigh - gLow), 0.10, 1.0);
+            carState.rpm = (isSport ? 1750 : 1250) + gFrac * (isSport ? 3950 : 3500) + throttleInput * 320;
+          }
+        }
+
+        if (handbrake) {
+          longAccel -= Math.sign(carState.speed) * 17.5;
+          if (Math.abs(carState.speed) < 0.4) carState.speed = 0;
+        }
+
+        const surf = world.getSurfaceInfo(carState.x, carState.z);
+        const drag = surf.onRoad ? 0.155 : 0.62;
+        carState.speed += (longAccel - carState.speed * drag - carState.speed * Math.abs(carState.speed) * 0.0022) * dt;
+        carState.speed = clampVal(carState.speed, -16.5, 67.5);
+        if (!throttleInput && !brakeInput && Math.abs(carState.speed) < 0.08) carState.speed = 0;
+
+        // Ackermann Steering
+        const maxSteer = THREE.MathUtils.lerp(0.50, 0.135, clampVal(Math.abs(carState.speed) / 48, 0, 1));
+        carState.steerAngle = THREE.MathUtils.lerp(carState.steerAngle, steerInput * maxSteer, Math.min(1, dt * 8.5));
+
+        if (Math.abs(carState.speed) > 0.05) {
+          const angularVel = (carState.speed / 2.80) * Math.tan(carState.steerAngle);
+          carState.yaw += angularVel * dt * (handbrake ? 1.32 : 1.0);
+        }
+
+        const targetLat = handbrake
+          ? -carState.steerAngle * carState.speed * 0.46
+          : -carState.steerAngle * carState.speed * 0.08;
+        carState.lateralVel = THREE.MathUtils.lerp(carState.lateralVel, targetLat, Math.min(1, dt * (handbrake ? 4.0 : 9.0)));
+
+        const fwdX = Math.sin(carState.yaw), fwdZ = Math.cos(carState.yaw);
+        const rightX = -fwdZ, rightZ = fwdX;
+
+        carState.x += (fwdX * carState.speed + rightX * carState.lateralVel) * dt;
+        carState.z += (fwdZ * carState.speed + rightZ * carState.lateralVel) * dt;
+
+        world.resolveCollisions(carState);
+
+        if (surf.type === "water" && surf.height < -2.2) {
+          carState.x = carState.x < 0 ? -175 : 175;
+          carState.y = world.getGroundHeight(carState.x, carState.z);
+          carState.speed = 0;
+          showToast("🌊 Kıyı Emniyeti: Araç Boğaz Sahil Yoluna çekildi!");
+        }
+
+        // Exact 4-wheel ground & platform sampling (ZERO concrete sinking on Çamlıca Seyir Tepesi!)
+        const hCenter = world.getGroundHeight(carState.x, carState.z);
+        const hFront  = world.getGroundHeight(carState.x + fwdX * 1.42, carState.z + fwdZ * 1.42);
+        const hRear   = world.getGroundHeight(carState.x - fwdX * 1.38, carState.z - fwdZ * 1.38);
+        const hLeft   = world.getGroundHeight(carState.x - rightX * 0.76, carState.z - rightZ * 0.76);
+        const hRight  = world.getGroundHeight(carState.x + rightX * 0.76, carState.z + rightZ * 0.76);
+
+        const targetY = Math.max(hCenter, (hFront + hRear) * 0.5);
+        carState.y = THREE.MathUtils.lerp(carState.y, targetY, Math.min(1, dt * 24));
+
+        carState.terrainPitch = THREE.MathUtils.lerp(carState.terrainPitch, -Math.atan2(hFront - hRear, 2.80), Math.min(1, dt * 15));
+        carState.terrainRoll  = THREE.MathUtils.lerp(carState.terrainRoll,  Math.atan2(hLeft - hRight, 1.52), Math.min(1, dt * 15));
+
+        carState.pitch = THREE.MathUtils.lerp(carState.pitch, clampVal(-longAccel * 0.0022, -0.045, 0.045), Math.min(1, dt * 8));
+        carState.roll  = THREE.MathUtils.lerp(carState.roll,  clampVal(carState.steerAngle * (carState.speed / 28) * 0.065, -0.055, 0.055), Math.min(1, dt * 8));
+
+        carState.wheelSpin += (carState.speed / 0.359) * dt;
+
+        // Skidmarks
+        const slipMag = Math.abs(carState.lateralVel) / 6.0 + (handbrake && Math.abs(carState.speed) > 4 ? 0.65 : 0);
+        if (slipMag > 0.32 && surf.onRoad) {
+          for (const side of [-0.75, 0.75]) {
+            skidDummy.position.set(carState.x - fwdX * 1.35 + rightX * side, carState.y + 0.015, carState.z - fwdZ * 1.35 + rightZ * side);
+            skidDummy.rotation.set(0, carState.yaw, 0);
+            skidDummy.updateMatrix();
+            skidInst.setMatrixAt(skidCursor % MAX_SKIDS, skidDummy.matrix);
+            skidCursor++;
+          }
+          skidInst.instanceMatrix.needsUpdate = true;
+        }
+
+        // Live Fuel Consumption, Refueling at OPET Station & Engine Coolant Temp ("Hararet") Simulation!
+        const kmh = Math.abs(carState.speed) * 3.6;
+        carState.instantConsumption = kmh < 2
+          ? (0.7 + throttleInput * 3.5)
+          : clampVal(4.2 + throttleInput * 9.8 + (carState.rpm / 6000) * 5.4, 3.8, 22.4);
+
+        carState.fuelPct = Math.max(0, carState.fuelPct - (0.004 + throttleInput * 0.022 + (carState.rpm / 6200) * 0.014) * dt);
+
+        // Warm up toward 90°C; climb up to 108°C if sustaining >5500 RPM kesici, cool with airflow!
+        const targetCoolant = carState.rpm > 5400 ? 107.0 : (90.0 + throttleInput * 1.8 - Math.min(2.5, kmh * 0.012));
+        carState.coolantTemp = THREE.MathUtils.lerp(carState.coolantTemp, targetCoolant, dt * (carState.rpm > 5400 ? 0.14 : 0.08));
+
+        if (world.fuelStationSpot) {
+          const dFuel = Math.hypot(carState.x - world.fuelStationSpot.x, carState.z - world.fuelStationSpot.z);
+          if (dFuel < world.fuelStationSpot.r && kmh < 4.0 && carState.fuelPct < 99.5) {
+            carState.fuelPct = Math.min(100, carState.fuelPct + dt * 28.0);
+            if (!carState.refuelNotified) {
+              carState.refuelNotified = true;
+              showToast("⛽ OPET Ultra Force Motorin dolduruluyor...");
+            }
+          } else if (dFuel > world.fuelStationSpot.r + 6) {
+            carState.refuelNotified = false;
+          }
+        }
+
+        // Update Right HUD Speed, Gear, Kesici, Hararet & Yakıt
+        document.getElementById("hud-speed").textContent = Math.round(kmh);
+        document.getElementById("hud-gear").textContent = carState.gear;
+        document.getElementById("hud-rpm-txt").textContent = Math.round(carState.rpm);
+        document.getElementById("rpm-bar-fill").style.width = `${clampVal((carState.rpm / 6200) * 100, 12, 100)}%`;
+        document.getElementById("hud-gear-box").classList.toggle("limiter-hit", carState.hittingLimiter);
+
+        document.getElementById("hud-temp-txt").textContent = `${Math.round(carState.coolantTemp)}°C`;
+        const tBar = document.getElementById("hud-temp-bar");
+        tBar.style.width = `${clampVal(((carState.coolantTemp - 50) / 80) * 100, 10, 100)}%`;
+        tBar.style.background = carState.coolantTemp > 103 ? "#ef4444" : "#38bdf8";
+
+        document.getElementById("hud-fuel-txt").textContent = `%${Math.round(carState.fuelPct)}`;
+        const fBar = document.getElementById("hud-fuel-bar");
+        fBar.style.width = `${Math.max(3, carState.fuelPct)}%`;
+        fBar.style.background = carState.fuelPct < 18 ? "#f59e0b" : "#22c55e";
+
+        if (carState.mmOpen) {
+          document.getElementById("mm-live-telemetry").innerHTML =
+            `Motor Su Harareti: <b>${Math.round(carState.coolantTemp)}°C</b><br/>` +
+            `Yakıt & Menzil: <b>%${Math.round(carState.fuelPct)} (${Math.round(carState.fuelPct * 9.6)} km)</b><br/>` +
+            `Anlık Tüketim: <b>${carState.instantConsumption.toFixed(1)} L/100km</b>`;
+        }
+
+        window.PassatAudio.update(carState.rpm, throttleInput, slipMag, carState.gearNum, false, carState.hittingLimiter);
+
+        // World Triggers (EDS Radar & Ortaköy Nargile Lounge & Maslak Showroom)
+        if (world.radarTrigger) {
+          if (world.radarTrigger.cooldown > 0) world.radarTrigger.cooldown -= dt;
+          const dRadar = Math.hypot(carState.x - world.radarTrigger.x, carState.z - world.radarTrigger.z);
+          if (dRadar < world.radarTrigger.r && world.radarTrigger.cooldown <= 0 && kmh > 115) {
+            world.radarTrigger.cooldown = 8.0;
+            const fl = document.getElementById("radar-flash");
+            fl.style.opacity = "0.65";
+            setTimeout(() => { fl.style.opacity = "0"; }, 95);
+            window.PassatAudio.playRadarShutter();
+            showToast(
+              kmh > 140
+                ? `📸 İBB EDS RADAR: ${Math.round(kmh)} KM/S! (Passat Makam Muafiyeti ile Ceza İptal Edildi 😎)`
+                : `✅ EDS Hız Koridoru: ${Math.round(kmh)} KM/S — Yasal Sınırda Geçiş`,
+              4200
+            );
+          }
+        }
+
+        if (world.nargileSpot) {
+          const dNarg = Math.hypot(carState.x - world.nargileSpot.x, carState.z - world.nargileSpot.z);
+          if (dNarg < world.nargileSpot.r && kmh < 3.0 && !carState.nargileVisited) {
+            carState.nargileVisited = true;
+            showToast("☕ Ortaköy Boğaz Nargile & Çay Lounge VIP Passat Otoparkına Hoş Geldiniz! Köprü manzaralı masa hazır.", 4500);
+          } else if (dNarg > world.nargileSpot.r + 12) {
+            carState.nargileVisited = false;
+          }
+        }
+      } else {
+        window.PassatAudio.update(830, 0, 0, 1, true, false);
+      }
+
+      // 2. Apply Car Pose, Wheel Spin, Steering Wheel & 3D DSG Gear Lever Position!
+      carRoot.position.set(carState.x, carState.y, carState.z);
+      carRoot.rotation.set(0, carState.yaw, 0);
+      carBodyTilt.rotation.x = carState.terrainPitch + carState.pitch;
+      carBodyTilt.rotation.z = carState.terrainRoll + carState.roll;
+
+      for (const tag of ["FL", "FR", "RL", "RR"]) {
+        if (wheelMounts[tag]) wheelMounts[tag].rotation.y = (tag === "FL" || tag === "FR") ? carState.steerAngle : 0;
+        if (wheelSpins[tag]) wheelSpins[tag].rotation.x = carState.wheelSpin;
+      }
+
+      if (stWheelPivot) {
+        stWheelPivot.quaternion.setFromAxisAngle(stWheelShaftAxis, -carState.steerAngle * 9.5);
+      }
+
+      if (dsgShifterPivot) {
+        // Physically shift the 3D DSG lever in the center console for R / N / D / M!
+        const targetShifterX = carState.gearNum === -1 ? 0.16 : (carState.gearNum === 0 ? 0.04 : -0.10);
+        const targetShifterZ = carState.transMode === "M" ? -0.09 : 0.0;
+        dsgShifterPivot.rotation.x = THREE.MathUtils.lerp(dsgShifterPivot.rotation.x, targetShifterX, dt * 12);
+        dsgShifterPivot.rotation.z = THREE.MathUtils.lerp(dsgShifterPivot.rotation.z, targetShifterZ, dt * 12);
+      }
+
+      // 3. Lights & Turn Signals
+      if (carState.selektorTimer > 0) carState.selektorTimer -= dt;
+      const beamLvl = carState.selektorTimer > 0 ? 2 : carState.headlightMode;
+
+      if (headlightSpotL && headlightSpotR) {
+        const spotInt = beamLvl === 2 ? 19.0 : (beamLvl === 1 ? 8.0 : 0.0);
+        headlightSpotL.intensity = headlightSpotR.intensity = spotInt;
+        headlightSpotL.distance = headlightSpotR.distance = beamLvl === 2 ? 170 : 90;
+        headlightSpotL.target.position.y = headlightSpotR.target.position.y = beamLvl === 2 ? 0.65 : 0.12;
+      }
+      if (matFrontDRL) matFrontDRL.emissiveIntensity = beamLvl === 2 ? 4.5 : (beamLvl === 1 ? 2.4 : 1.3);
+      if (matTaillight) {
+        const isBraking = (!carState.inGarage) && ((brakeInput > 0 && Math.abs(carState.speed) > 0.15) || handbrake);
+        matTaillight.emissiveIntensity = isBraking ? 4.8 : (beamLvl >= 1 ? 1.35 : 0.45);
+      }
+
+      if (carState.blinkerMode !== 0) {
+        carState.blinkerPhase += dt * 3.1;
+        const lit = (Math.floor(carState.blinkerPhase) % 2) === 0;
+        if (lit !== carState.blinkerLit) {
+          carState.blinkerLit = lit;
+          window.PassatAudio.playBlinkerTick(lit);
+        }
+        const leftOn  = lit && (carState.blinkerMode === -1 || carState.blinkerMode === 2);
+        const rightOn = lit && (carState.blinkerMode === 1  || carState.blinkerMode === 2);
+        if (matSigLeft)  matSigLeft.emissiveIntensity  = leftOn ? 4.2 : 0.0;
+        if (matSigRight) matSigRight.emissiveIntensity = rightOn ? 4.2 : 0.0;
+        document.getElementById("ind-left").classList.toggle("blink-on", leftOn);
+        document.getElementById("ind-right").classList.toggle("blink-on", rightOn);
+      } else {
+        carState.blinkerLit = false;
+        if (matSigLeft)  matSigLeft.emissiveIntensity  = 0.0;
+        if (matSigRight) matSigRight.emissiveIntensity = 0.0;
+        document.getElementById("ind-left").classList.remove("blink-on");
+        document.getElementById("ind-right").classList.remove("blink-on");
+      }
+
+      // 4. Update Live 3D Cockpit Screens (Active Info Display + 9.2" CarPlay/Climatronic)
+      cockpitSys.update(elapsed, carState, world);
+
+      // 5. Exploded View & Shadow Sun & World Update
+      updateExplodedOffsets(dt);
+
+      sunLight.position.set(
+        carState.x + sunDirVec.x * 85,
+        carState.y + Math.max(18, sunDirVec.y * 85),
+        carState.z + sunDirVec.z * 85
+      );
+      sunLight.target.position.set(carState.x, carState.y, carState.z);
+
+      if (world.group.visible) world.update(dt, elapsed, carRoot.position);
+
+      // 6. Camera Control + Crash Shake + Free-Look Cockpit View
+      if (cameraShake > 0) cameraShake = Math.max(0, cameraShake - dt * 1.4);
+      const shakeX = cameraShake > 0 ? (Math.random() - 0.5) * cameraShake : 0;
+      const shakeY = cameraShake > 0 ? (Math.random() - 0.5) * cameraShake : 0;
+
+      if (carState.inGarage) {
+        if (camGlideTimer > 0) {
+          camGlideTimer -= dt;
+          camera.position.lerp(camGoalPos, Math.min(1, dt * 8.5));
+          orbit.target.lerp(camGoalTarget, Math.min(1, dt * 10.0));
+        }
+        orbit.autoRotate = (carState.viewMode === "isolated" || carState.viewMode === "xray") &&
+          document.getElementById("chk-autorotate").checked;
+        orbit.autoRotateSpeed = 2.2;
+        orbit.update();
+      } else {
+        const fwdX = Math.sin(carState.yaw), fwdZ = Math.cos(carState.yaw);
+        if (cameraMode === 0 || cameraMode === 1) {
+          if (!isDraggingLook) carState.orbitIdleTimer += dt;
+          if (Math.abs(carState.speed) * 3.6 > 12.0 && !isDraggingLook && !carState.hudHidden && carState.orbitIdleTimer > 4.0) {
+            carState.orbitYaw = Math.atan2(Math.sin(carState.orbitYaw), Math.cos(carState.orbitYaw));
+            carState.orbitYaw = THREE.MathUtils.lerp(carState.orbitYaw, 0, Math.min(1, dt * 2.0));
+            carState.orbitPitch = THREE.MathUtils.lerp(carState.orbitPitch, 0, Math.min(1, dt * 2.0));
+          }
+
+          const yawDiff = Math.atan2(Math.sin(carState.orbitYaw - smoothOrbitYaw), Math.cos(carState.orbitYaw - smoothOrbitYaw));
+          const orbitLerp = Math.min(1, dt * (isDraggingLook ? 22.0 : 10.0));
+          smoothOrbitYaw += yawDiff * orbitLerp;
+          smoothOrbitPitch = THREE.MathUtils.lerp(smoothOrbitPitch, carState.orbitPitch, orbitLerp);
+          smoothOrbitZoom  = THREE.MathUtils.lerp(smoothOrbitZoom,  carState.orbitZoom,  Math.min(1, dt * 10.0));
+
+          const baseDist = cameraMode === 0 ? (6.1 + Math.abs(carState.speed) * 0.030) : 4.50;
+          const baseElev = cameraMode === 0 ? 0.185 : 0.140;
+          const radius   = Math.max(3.05, baseDist * smoothOrbitZoom);
+          const elev     = clampVal(baseElev + smoothOrbitPitch, -0.12, 1.22);
+          const azimuth  = carState.yaw + Math.PI + smoothOrbitYaw;
+
+          const pivotY = carState.y + 0.88;
+          const horizR = radius * Math.cos(elev);
+          const desiredPos = new THREE.Vector3(
+            carState.x + Math.sin(azimuth) * horizR,
+            pivotY + radius * Math.sin(elev),
+            carState.z + Math.cos(azimuth) * horizR
+          );
+          const groundUnderCam = world.getGroundHeight(desiredPos.x, desiredPos.z);
+          desiredPos.y = Math.max(desiredPos.y, groundUnderCam + 0.32);
+
+          const behindAlign = Math.max(0, Math.cos(smoothOrbitYaw));
+          const lookAhead = 1.65 * behindAlign * behindAlign * (isDraggingLook ? 0.25 : 1.0);
+          const desiredLook = new THREE.Vector3(
+            carState.x + fwdX * lookAhead,
+            carState.y + 0.88 + shakeY,
+            carState.z + fwdZ * lookAhead
+          );
+
+          const posFollow = (isDraggingLook || Math.abs(yawDiff) > 0.02) ? Math.min(1, dt * 24.0) : Math.min(1, dt * 8.2);
+          camCurrentPos.lerp(desiredPos, posFollow);
+          camCurrentLook.lerp(desiredLook, Math.min(1, dt * 14.0));
+          camera.position.set(camCurrentPos.x + shakeX, camCurrentPos.y + shakeY, camCurrentPos.z);
+          camera.lookAt(camCurrentLook);
+        } else if (cameraMode === 2) {
+          const hoodLocal = new THREE.Vector3(shakeX * 0.3, 1.14 + shakeY * 0.3, 0.72).applyMatrix4(carBodyTilt.matrixWorld);
+          const hDir = new THREE.Vector3(
+            Math.sin(carState.cockpitYawLook) * Math.cos(carState.cockpitPitchLook),
+            Math.sin(carState.cockpitPitchLook),
+            Math.cos(carState.cockpitYawLook) * Math.cos(carState.cockpitPitchLook)
+          );
+          const lookLocal = new THREE.Vector3(0.0, 1.10, 0.72).add(hDir.multiplyScalar(18.0)).applyMatrix4(carBodyTilt.matrixWorld);
+          camera.position.copy(hoodLocal);
+          camera.lookAt(lookLocal);
+        } else {
+          // First-Person Driver Cockpit Camera with Free-Look Head Rotation!
+          carBodyTilt.updateMatrixWorld(true);
+          const eyeLocal = new THREE.Vector3(0.376 + shakeX * 0.15, 1.135 + shakeY * 0.15, -0.10).applyMatrix4(carBodyTilt.matrixWorld);
+          const yawL = carState.cockpitYawLook - carState.steerAngle * 0.15;
+          const pitchL = carState.cockpitPitchLook;
+          const dirLocal = new THREE.Vector3(
+            Math.sin(yawL) * Math.cos(pitchL),
+            Math.sin(pitchL),
+            Math.cos(yawL) * Math.cos(pitchL)
+          );
+          const lookLocal = new THREE.Vector3(0.376, 1.135, -0.10).add(dirLocal.multiplyScalar(5.0)).applyMatrix4(carBodyTilt.matrixWorld);
+          camera.position.copy(eyeLocal);
+          camera.lookAt(lookLocal);
+        }
+      }
+
+      if (!carState.inGarage) drawMinimap();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
